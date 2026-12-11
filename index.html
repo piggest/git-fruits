@@ -1,0 +1,2562 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>もギット フルーツ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1330;
+    --panel: rgba(28,36,74,.82);
+    --ink: #eef0ff;
+    --paper-ink: #4a3b2c;
+    --muted: #9aa3c7;
+    --line: #34406e;
+    --slot: #1b2350;
+    --wicker: #d79a55;
+    --wicker-dark: #a3672f;
+    --head: #ff9f43;
+    --remote: rgba(22,34,82,.85);
+    --remote-line: #3d5296;
+    --staged: #2fbf71;
+    --modified: #ffb400;
+    --conflict: #ff5d5d;
+    --pink: #ff7aa2;
+    --s: 1;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden;
+    background:
+      radial-gradient(circle at 85% -10%, rgba(120,90,200,.45) 0, transparent 45%),
+      radial-gradient(circle at 0% 110%, rgba(40,120,200,.35) 0, transparent 45%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", system-ui, sans-serif;
+    font-weight: 500;
+  }
+  body::before {
+    /* 夜空の星。2 枚重ねて、片方だけまたたかせる */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent),
+      radial-gradient(1px 1px at 90px 120px, #cfe3ff, transparent),
+      radial-gradient(1.5px 1.5px at 160px 60px, #fff, transparent),
+      radial-gradient(1px 1px at 230px 170px, #ffe9b0, transparent),
+      radial-gradient(1px 1px at 300px 90px, #fff, transparent);
+    background-size: 320px 220px; opacity: .8;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(2px 2px at 60px 80px, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 200px 20px, #d8c8ff, transparent),
+      radial-gradient(2px 2px at 280px 190px, #fff, transparent);
+    background-size: 340px 240px; animation: twinkle 3s ease-in-out infinite;
+  }
+  @keyframes twinkle { 50% { opacity: .2; } }
+  .app { position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 800; letter-spacing: .02em; }
+  header h1 span { display: inline-block; transform: scale(var(--s)); }
+  .levelnav { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .navbtn {
+    font: inherit; font-size: 12px; font-weight: 700; color: var(--head);
+    background: #1d2547; border: 2px solid var(--head); border-radius: 999px; padding: 2px 12px; cursor: pointer;
+  }
+  .navbtn:hover:not(:disabled) { background: var(--head); color: #fff; }
+  .navbtn:disabled { opacity: .35; cursor: default; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); cursor: pointer; }
+  .dots i:hover { background: #6a78b8; }
+  .dots i.cleared { background: var(--staged); }
+  .dots i.now { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--head); }
+
+  main {
+    display: grid; grid-template-columns: minmax(260px, 32%) minmax(0, 1fr);
+    gap: 14px; padding: 0 14px 14px; min-height: 0;
+  }
+  .pane { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); backdrop-filter: blur(4px); border: 2px solid var(--line); border-radius: 18px; padding: 10px 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; font-weight: 800; display: flex; align-items: baseline; gap: 8px; }
+  .card h2 small { color: var(--muted); font-weight: 500; font-size: 12px; }
+
+  /* 左: リモート */
+  .remote {
+    flex: 0 1 auto; max-height: 58%; background:
+      radial-gradient(circle at calc(100% - 30px) 30px, #fff6d0 0 14px, rgba(255,240,180,.3) 15px, transparent 40px),
+      var(--remote);
+    border-color: var(--remote-line);
+    display: flex; flex-direction: column; overflow: auto;
+  }
+  .remote .baskets { flex-direction: column; align-items: center; gap: 18px; padding-top: 6px; }
+  .remote .slot { width: 46px; height: 46px; }
+  .remote .fruit { font-size: 28px; }
+  /* 左下: ログとツリー */
+  .logcard { flex: 1; min-height: 120px; overflow: auto; position: relative; scrollbar-color: #3d4a85 transparent; }
+  .logcard.locked .graph { visibility: hidden; }
+  .log-lock {
+    position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+    background: rgba(7,10,26,.92); color: #c9d2ff; font-size: 13px; font-weight: 700;
+    padding: 6px 16px; border-radius: 999px; box-shadow: 0 0 0 3px #2b3566;
+  }
+  .log-lock b { color: #ffd23f; font-family: ui-monospace, Menlo, monospace; }
+  .graph { position: relative; }
+  .graph svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .commit-row { height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; }
+  .commit-row .top { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .commit-row .cid { font-family: ui-monospace, Menlo, monospace; color: var(--muted); font-size: 11px; }
+  .commit-row .msg { overflow: hidden; text-overflow: ellipsis; }
+  .commit-row .mini { font-size: 12px; letter-spacing: 1px; color: var(--muted); }
+  .ref { font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 8px; white-space: nowrap; }
+  .ref.head { background: var(--head); color: #fff; }
+  .ref.local { background: #ffe7b0; color: #6b3f17; }
+  .ref.origin { background: #9fd4ff; color: #0e1330; }
+  .remote-foot { margin-top: auto; text-align: center; color: #9fb4e0; font-size: 12px; padding-top: 10px; }
+
+  /* 右: 問題（木の看板） */
+  .quest {
+    margin-top: 14px; padding: 16px 22px 14px; border-radius: 10px; color: #fff8e6;
+    border: 4px solid #5a3519;
+    background:
+      radial-gradient(circle at 12px 12px, #d9c3a0 0 3px, #4a2a12 4px, transparent 5px),
+      radial-gradient(circle at calc(100% - 12px) 12px, #d9c3a0 0 3px, #4a2a12 4px, transparent 5px),
+      radial-gradient(circle at 12px calc(100% - 12px), #d9c3a0 0 3px, #4a2a12 4px, transparent 5px),
+      radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #d9c3a0 0 3px, #4a2a12 4px, transparent 5px),
+      repeating-linear-gradient(180deg, transparent 0 46px, rgba(60,30,10,.45) 46px 48px),
+      repeating-linear-gradient(176deg, rgba(255,255,255,.05) 0 3px, transparent 3px 11px),
+      linear-gradient(180deg, #a0662f, #8a5426);
+    box-shadow: 0 6px 0 #4a2a12, 0 10px 18px rgba(74,42,18,.35);
+    text-shadow: 0 1px 0 rgba(0,0,0,.35);
+  }
+  .quest::before {
+    /* 看板を吊るすロープ */
+    content: ""; position: absolute; left: 50%; top: -16px; width: 120px; height: 18px; margin-left: -60px;
+    border: 3px solid #c9a46a; border-bottom: none; border-radius: 60px 60px 0 0;
+  }
+  .quest .sign-plate {
+    position: absolute; left: 50%; top: -14px; transform: translateX(-50%);
+    background: #ffe7b0; color: #6b3f17; text-shadow: none; font-weight: 800; font-size: 13px;
+    padding: 1px 16px; border-radius: 6px; border: 3px solid #5a3519; letter-spacing: .2em;
+  }
+  .quest .tasks li::before { border-color: #ffe7b0; }
+  .quest .tasks li.done { color: #e7c99a; }
+  .quest .tasks li.done::before { background: #7ee2a8; border-color: #7ee2a8; }
+  .quest .learn {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 4px;
+    background: #fff3b8; color: var(--paper-ink); text-shadow: none; padding: 8px 14px 10px; border-radius: 6px;
+    border: 3px dashed #ffb400; box-shadow: 2px 3px 0 rgba(0,0,0,.25); transform: rotate(-1deg);
+  }
+  .learn-label { font-size: 12px; font-weight: 800; color: #9a6a00; flex-basis: 100%; }
+  .quest .chip { background: none; border: none; padding: 0; font-size: 14px; font-weight: 700; gap: 10px; color: var(--paper-ink); }
+  .quest .chip b {
+    font-family: ui-monospace, Menlo, monospace; font-size: 17px; padding: 3px 14px; border-radius: 10px;
+    background: #3b2f22; color: #ffe27a; letter-spacing: .02em; animation: glow 1.6s ease-in-out infinite;
+  }
+  @keyframes glow { 50% { box-shadow: 0 0 0 4px rgba(255,180,0,.45); } }
+  .quest .goal {
+    position: relative; background: #fffdf6; color: var(--paper-ink); text-shadow: none; padding: 10px 10px 6px;
+    border-radius: 4px; transform: rotate(2deg); box-shadow: 2px 4px 0 rgba(0,0,0,.25); align-self: start;
+  }
+  .quest .goal::before {
+    /* 紙を留めるピン */
+    content: ""; position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; margin-left: -6px;
+    border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff9b9b, #d23c3c);
+  }
+
+  .quest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; position: relative; }
+  .quest h2 { grid-column: 1 / -1; font-size: 18px; margin: 0; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .quest .lvnum { background: var(--head); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 13px; }
+  .story { font-size: 13px; line-height: 1.6; margin: 0 0 6px; }
+  .tasks { list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; }
+  .tasks li { padding: 1px 0 1px 22px; position: relative; }
+  .tasks li::before {
+    content: ""; position: absolute; left: 0; top: 4px; width: 14px; height: 14px;
+    border: 2px solid var(--line); border-radius: 50%;
+  }
+  .tasks li.done { color: var(--muted); }
+  .tasks li.done::before { background: var(--staged); border-color: var(--staged); }
+  .learn { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px; background: #fff7ec; border: 2px solid var(--line); border-radius: 999px; padding: 1px 10px 1px 4px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip b { background: var(--head); color: #fff; border-radius: 999px; padding: 1px 8px; font-weight: 700; white-space: nowrap; }
+  .goal { text-align: center; }
+  .goal .label { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .goal .baskets { flex-direction: column; gap: 4px; }
+  .goal .slot { width: 30px; height: 30px; }
+  .goal .fruit { font-size: 18px; }
+  .goal .basket { padding-top: 12px; }
+  .goal .basket::before { height: 22px; border-width: 3px; }
+  .reset-btn {
+    margin-left: auto; font: inherit; font-size: 12px; font-weight: 700; color: var(--head);
+    background: #1d2547; border: 2px solid var(--head); border-radius: 999px; padding: 2px 12px; cursor: pointer;
+  }
+  .reset-btn:hover { background: var(--head); color: #fff; }
+  .quest-next {
+    font: inherit; font-size: 13px; font-weight: 800; color: #fff; background: var(--pink);
+    border: none; border-radius: 999px; padding: 3px 14px; cursor: pointer; margin-left: 6px;
+  }
+
+  /* クリア演出 */
+  .celebrate {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle, rgba(255,236,190,.85) 0, rgba(255,159,67,.75) 100%);
+    animation: fadein .25s ease-out;
+  }
+  .celebrate[hidden] { display: none; }
+  .rays {
+    position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
+    background: repeating-conic-gradient(rgba(255,255,255,.5) 0 8deg, transparent 8deg 16deg);
+    -webkit-mask: radial-gradient(circle, #000 0, transparent 45%); mask: radial-gradient(circle, #000 0, transparent 45%);
+    animation: spin 14s linear infinite;
+  }
+  .cel-card {
+    position: relative; text-align: center; background: #fff; color: var(--paper-ink); border: 5px solid var(--head); border-radius: 32px;
+    padding: 22px 48px 18px; box-shadow: 0 14px 0 rgba(163,103,47,.3);
+    animation: zoom .7s cubic-bezier(.2,1.7,.4,1);
+  }
+  .cel-fruits { display: flex; justify-content: center; gap: 14px; font-size: 44px; }
+  .cel-fruits span { display: inline-block; transform: scale(calc(var(--s) * 1.15)); }
+  .cel-fruits span:nth-child(odd) { animation: hop 1s ease-in-out infinite; }
+  .cel-fruits span:nth-child(even) { animation: hop 1s ease-in-out .5s infinite; }
+  .cel-title {
+    font-size: clamp(64px, 11vw, 128px); font-weight: 800; line-height: 1.05; letter-spacing: .06em;
+    background: linear-gradient(90deg, #ff5d5d, #ff9f43, #ffd23f, #2fbf71, #8e5cff, #ff5d5d);
+    background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: rainbow 2s linear infinite, wobble 1.2s ease-in-out infinite;
+  }
+  .cel-sub { font-size: 16px; font-weight: 700; margin: 4px 0 16px; }
+  .cel-next {
+    font: inherit; font-size: 24px; font-weight: 800; color: #fff; background: var(--pink); cursor: pointer;
+    border: none; border-radius: 999px; padding: 12px 44px; box-shadow: 0 6px 0 #d94f7a;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .cel-next:active { transform: translateY(4px); box-shadow: 0 2px 0 #d94f7a; }
+  .cel-close {
+    display: block; margin: 12px auto 0; font: inherit; font-size: 12px; color: var(--muted);
+    background: none; border: none; cursor: pointer; text-decoration: underline;
+  }
+  .confetti { position: fixed; z-index: 60; pointer-events: none; left: 0; top: 0; line-height: 1; }
+  .confetti.paper { width: 10px; height: 16px; border-radius: 2px; }
+  .shake { animation: shake .5s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes fadein { from { opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes zoom { 0% { transform: scale(.2) rotate(-12deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes rainbow { to { background-position: 200% 0; } }
+  @keyframes wobble { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(3deg) scale(1.06); } }
+  @keyframes hop { 50% { translate: 0 -12px; } }
+  @keyframes pulse { 50% { scale: 1.08; } }
+  @keyframes shake {
+    10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); }
+    30%, 50%, 70% { transform: translate(-8px, 3px); } 40%, 60% { transform: translate(8px, -3px); }
+  }
+  .clear-badge {
+    position: absolute; right: 120px; top: -12px; background: var(--pink); color: #fff; font-weight: 800;
+    padding: 4px 14px; border-radius: 999px; font-size: 14px; animation: bounce 1s infinite;
+  }
+  @keyframes bounce { 50% { transform: translateY(-4px); } }
+
+  /* バスケット */
+  .baskets { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+  .basket { position: relative; padding-top: 16px; }
+  .basket::before {
+    content: ""; position: absolute; top: 0; left: 24%; right: 24%; height: 30px;
+    border: 4px solid var(--wicker-dark); border-bottom: none; border-radius: 60px 60px 0 0;
+  }
+  .weave {
+    position: relative; display: flex; gap: 3px; padding: 6px 8px 8px;
+    border-radius: 8px 8px 22px 22px;
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 3px, transparent 3px 12px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.14) 0 3px, transparent 3px 9px),
+      var(--wicker);
+    border: 2px solid var(--wicker-dark);
+  }
+  .basket.head .weave { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--head), 0 0 22px 6px rgba(255,159,67,.45); }
+  .bname { font-size: 13px; font-weight: 800; text-align: center; margin-top: 3px; display: flex; gap: 4px; justify-content: center; align-items: center; }
+  .tag { font-size: 10px; padding: 0 6px; border-radius: 8px; background: var(--head); color: #fff; }
+  .tag.sync { background: #6fa8dc; }
+  .slot {
+    position: relative; width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(255,250,240,.92); display: grid; place-items: center;
+  }
+  .slot i {
+    position: absolute; bottom: -3px; right: -3px; font-style: normal; font-size: 9px; font-weight: 700;
+    background: var(--wicker-dark); color: #fff; border-radius: 6px; padding: 0 4px;
+  }
+  .fruit { display: inline-block; font-size: 23px; line-height: 1; transform: scale(var(--s)); }
+  .fruit.half { font-size: 15px; }
+  .pair { display: flex; gap: 1px; align-items: center; }
+  .pair small { color: var(--conflict); font-weight: 800; }
+
+  #local { flex: 1; min-height: 150px; overflow: auto; display: flex; flex-direction: column; }
+  #local .baskets { flex: 1; align-content: center; }
+
+  /* 作業台・ステージ台 */
+  .desk { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .flow { font-size: 12px; font-weight: 800; color: var(--head); text-align: center; line-height: 1.3; }
+  .flow b { display: block; font-size: 20px; }
+  .table { display: flex; gap: 6px; }
+  .table .slot { width: 50px; height: 50px; border-radius: 14px; background: var(--slot); border: 2px solid var(--line); }
+  .table .slot i { background: var(--muted); bottom: 2px; right: 3px; }
+  .table .fruit { font-size: 28px; }
+  .table .fruit.half { font-size: 18px; }
+  .table .slot.staged { border-color: var(--staged); background: #123a35; box-shadow: 0 0 12px rgba(47,191,113,.45); }
+  .table .slot.modified { border-color: var(--modified); background: #3a3318; box-shadow: 0 0 12px rgba(255,180,0,.4); }
+  .table .slot.conflict { border: 2px dashed var(--conflict); background: #3d1626; box-shadow: 0 0 12px rgba(255,93,93,.5); }
+  .slot .state {
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; font-weight: 700; white-space: nowrap; padding: 0 5px; border-radius: 6px; color: #fff;
+  }
+  .slot.staged .state { background: var(--staged); }
+  .slot.modified .state { background: var(--modified); }
+  .slot.conflict .state { background: var(--conflict); }
+  #desk { position: relative; border-color: var(--head); box-shadow: 0 0 0 1px var(--head), 0 0 20px rgba(255,159,67,.28); }
+  .desk-owner {
+    position: absolute; top: -13px; transform: translateX(-50%); white-space: nowrap; z-index: 2;
+    background: var(--head); color: #fff; font-size: 12px; font-weight: 800; padding: 1px 12px; border-radius: 999px;
+    box-shadow: 0 0 12px rgba(255,159,67,.7); transition: left .45s cubic-bezier(.3,1.4,.5,1);
+  }
+  .head-link {
+    position: absolute; z-index: 2; width: 6px; pointer-events: none; border-radius: 3px;
+    background: repeating-linear-gradient(180deg, var(--head) 0 8px, rgba(255,159,67,.25) 8px 14px);
+    box-shadow: 0 0 10px rgba(255,159,67,.8);
+    animation: flowdown .6s linear infinite; transition: left .45s cubic-bezier(.3,1.4,.5,1);
+  }
+  @keyframes flowdown { to { background-position: 0 14px; } }
+  #desk.locked .table .slot { background: #070a1a; border-color: #1e2547; box-shadow: none; }
+  #desk.locked .table .slot > :not(i) { visibility: hidden; }
+  #desk.locked .table .slot i { background: #1e2547; }
+  .lock-cover {
+    position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); pointer-events: none;
+    background: rgba(7,10,26,.92); color: #c9d2ff; font-size: 13px; font-weight: 700; white-space: nowrap;
+    padding: 6px 16px; border-radius: 999px; box-shadow: 0 0 0 3px #2b3566;
+  }
+  .lock-cover b { color: #ffd23f; font-family: ui-monospace, Menlo, monospace; }
+  .commit-arrow { text-align: center; font-size: 12px; font-weight: 800; color: var(--head); margin: -4px 0; }
+
+  .changed { animation: pop .5s ease-out; }
+  .spell {
+    position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; white-space: nowrap; transform-origin: center;
+    font-size: 17px; font-weight: 800; color: #fff; padding: 3px 14px; border-radius: 999px;
+    background: linear-gradient(90deg, #4fc3f7, #8e5cff, #ff7aa2, #ffd23f);
+    box-shadow: 0 0 14px 4px rgba(255,255,255,.7), 0 0 36px 12px rgba(142,92,255,.75);
+  }
+  .spark {
+    position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; width: 24px; height: 24px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0, #fff 30%, #fff3a0 45%, rgba(255,210,63,0) 70%);
+    box-shadow: 0 0 16px 6px rgba(255,255,255,.9), 0 0 40px 16px rgba(120,200,255,.8), 0 0 70px 26px rgba(255,122,162,.45);
+  }
+  .spark.tail { width: 14px; height: 14px; box-shadow: 0 0 12px 5px currentColor; background: radial-gradient(circle, #fff 0, currentColor 55%, transparent 72%); }
+  .star { position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; font-size: 20px; text-shadow: 0 0 6px #fff, 0 0 14px currentColor; }
+  .basket-ghost { position: fixed; left: 0; top: 0; z-index: 43; pointer-events: none; transform-origin: 0 0; }
+  .basket-ghost .basket { margin: 0; }
+  .basket-ghost .tag { display: none; }
+  .basket-ghost .basket.head .weave { box-shadow: none; }
+  .copy-badge {
+    position: absolute; right: -6px; top: -4px; font-size: 11px; font-weight: 800; color: #0e1330;
+    background: #9fd4ff; padding: 1px 8px; border-radius: 999px; box-shadow: 0 0 10px #9fd4ff;
+  }
+  .merge-badge { background: #c9a6ff; box-shadow: 0 0 10px #c9a6ff; }
+  .mergeword, .conflictword {
+    position: fixed; left: 0; top: 0; z-index: 46; pointer-events: none; white-space: nowrap; font-weight: 800;
+  }
+  .mergeword {
+    font-size: 56px; letter-spacing: .05em; color: #fff;
+    text-shadow: 0 0 6px #8e5cff, 0 0 18px #c9a6ff, 3px 3px 0 #4fc3f7, -3px -3px 0 #ff7aa2;
+  }
+  .conflictword {
+    font-size: 76px; letter-spacing: .04em; color: #ff3b5c;
+    -webkit-text-stroke: 3px #ffe066; paint-order: stroke fill;
+    text-shadow: 0 0 10px #ff0033, 0 0 30px #ff5d5d, 5px 5px 0 #2a0010;
+  }
+  .redflash {
+    position: fixed; inset: 0; z-index: 41; pointer-events: none;
+    background: radial-gradient(circle at 50% 60%, rgba(255,40,70,.15) 0, rgba(255,20,60,.55) 100%);
+  }
+  .bolt { position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; font-size: 34px; filter: drop-shadow(0 0 8px #ffe066); }
+  .flame {
+    position: fixed; left: 0; top: 0; z-index: 44; pointer-events: none; width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0, #ffe066 30%, #ff7a00 60%, rgba(255,60,0,0) 72%);
+  }
+  .ring {
+    position: fixed; left: 0; top: 0; z-index: 44; pointer-events: none; width: 40px; height: 40px; border-radius: 50%;
+    border: 5px solid #ffd23f; box-shadow: 0 0 16px #fff, inset 0 0 12px #fff;
+  }
+  .pushword {
+    position: fixed; left: 0; top: 0; z-index: 46; pointer-events: none; white-space: nowrap;
+    font-size: 72px; font-weight: 800; letter-spacing: .04em; color: #fff;
+    text-shadow: 0 0 6px #ff7a00, 0 0 18px #ffd23f, 4px 4px 0 #ff5d5d, -4px -4px 0 #4fc3f7;
+  }
+  .flyer { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; line-height: 1; }
+  .flyer .fruit { filter: drop-shadow(0 6px 4px rgba(0,0,0,.25)); }
+  @keyframes pop { 0% { filter: brightness(1.5) saturate(1.4); } 100% { filter: none; } }
+
+  /* コマンド欄 */
+  .console { height: clamp(150px, 24vh, 230px); flex-shrink: 0; display: flex; flex-direction: column; padding: 8px 10px; gap: 6px; }
+  .log { scrollbar-color: #3d4a85 transparent; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+  .line { white-space: pre-wrap; word-break: break-word; padding: 1px 10px; border-radius: 10px; align-self: flex-start; max-width: 100%; }
+  .line.cmd {
+    align-self: flex-end; background: var(--head); color: #fff; font-weight: 700; margin-top: 4px; border-radius: 12px 12px 2px 12px;
+  }
+  .line.ok, .line.add { background: rgba(47,191,113,.18); color: #8ff0b8; }
+  .line.err, .line.del { background: rgba(255,93,93,.18); color: #ffb3b3; }
+  .line.conflict { background: rgba(255,60,90,.22); color: #ffd0d8; font-weight: 800; box-shadow: inset 3px 0 0 #ff5d5d; }
+  .line.info { background: rgba(255,210,63,.15); color: #ffe27a; }
+  .line.dim { color: var(--muted); padding-top: 0; padding-bottom: 0; }
+  .line.out { color: var(--ink); }
+  .line.ok + .line.ok, .line.err + .line.err, .line.info + .line.info { margin-top: -2px; }
+  .palette { display: flex; flex-wrap: wrap; gap: 4px; }
+  .palette button {
+    font: inherit; font-size: 20px; line-height: 1; padding: 4px 5px; cursor: pointer;
+    background: var(--slot); border: 2px solid var(--line); border-radius: 10px;
+  }
+  .palette button:hover { border-color: var(--head); background: #2a3570; }
+  .palette button span { display: inline-block; transform: scale(var(--s)); }
+  form {
+    display: flex; align-items: center; gap: 8px; background: #141b3d; box-shadow: 0 0 16px rgba(255,159,67,.25);
+    border: 2px solid var(--head); border-radius: 999px; padding: 4px 6px 4px 14px;
+  }
+  form .ps { font-size: 12px; font-weight: 800; color: var(--head); white-space: nowrap; }
+  form input {
+    flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+    color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
+  }
+  form .enter { font-size: 11px; color: #fff; background: var(--head); border-radius: 999px; padding: 3px 10px; font-weight: 700; }
+
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .app { height: auto; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    .remote .baskets { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .desk { grid-template-columns: 1fr; }
+    .flow b { transform: rotate(90deg); }
+    .quest { grid-template-columns: minmax(0, 1fr); }
+    .console { height: 260px; }
+  }
+</style>
+</head>
+<body>
+<div class="head-link" id="headLink"></div>
+<div class="app">
+  <header>
+    <h1><span>🍎</span> もギット フルーツ</h1>
+    <nav class="levelnav">
+      <button type="button" class="navbtn" id="prevBtn">◀ 前へ</button>
+      <div class="dots" id="dots"></div>
+      <button type="button" class="navbtn" id="nextBtn">次へ ▶</button>
+    </nav>
+  </header>
+  <main>
+    <section class="pane">
+      <div class="card remote" id="remote"></div>
+      <div class="card logcard" id="logcard"></div>
+    </section>
+    <section class="pane">
+      <div class="card" id="local"></div>
+      <div class="commit-arrow">↑ git commit</div>
+      <div class="card" id="desk"></div>
+      <div class="quest" id="quest"></div>
+      <div class="card console" id="console">
+        <div class="log" id="out"></div>
+        <div class="palette" id="palette"></div>
+        <form id="form" autocomplete="off">
+          <span class="ps" id="ps"></span>
+          <input id="cmd" spellcheck="false" autocapitalize="off" placeholder="ここにコマンドを入力" aria-label="コマンド入力">
+          <span class="enter">Enter</span>
+        </form>
+      </div>
+    </section>
+  </main>
+  <div class="celebrate" id="celebrate" hidden>
+    <div class="rays"></div>
+    <div class="cel-card">
+      <div class="cel-fruits"><span>🍎</span><span>🍊</span><span>🍌</span><span>🥝</span><span>🍇</span></div>
+      <div class="cel-title">CLEAR!</div>
+      <div class="cel-sub" id="celSub"></div>
+      <button type="button" class="cel-next" id="celNext"></button>
+      <button type="button" class="cel-close" id="celClose">盤面を見る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ENGINE START
+const N = 5;
+const MAX_BASKETS = 5;
+const FRUITS = [
+  ['apple', '🍎', 'りんご'], ['orange', '🍊', 'みかん'], ['banana', '🍌', 'バナナ'], ['kiwi', '🥝', 'キウイ'], ['grape', '🍇', 'ぶどう'],
+];
+// 仲間だけが持ってくる果物。下の果物ボタンには並べず、よそから届いたことが分かるようにする
+const RARE_FRUITS = [
+  ['pineapple', '🍍', 'パイナップル'], ['cherry', '🍒', 'さくらんぼ'], ['peach', '🍑', 'もも'], ['melon', '🍈', 'メロン'],
+  ['mango', '🥭', 'マンゴー'], ['pear', '🍐', 'なし'], ['watermelon', '🍉', 'すいか'],
+];
+const ALL_FRUITS = [...FRUITS, ...RARE_FRUITS];
+const EMOJI = Object.fromEntries(ALL_FRUITS.map(f => [f[0], f[1]]));
+const ALIAS = {};
+ALL_FRUITS.forEach(([en, em, ja]) => { ALIAS[en] = en; ALIAS[em] = en; ALIAS[ja] = en; });
+
+const isConflict = v => v !== null && typeof v === 'object';
+const show = v => v === null ? '（空）' : isConflict(v) ? `${show(v.ours)}|${show(v.theirs)}` : EMOJI[v];
+const emptyTree = () => Array(N).fill(null);
+// 'apple - pear - -' 形式で盤面を書く。- は空
+const t = s => s.trim().split(/\s+/).map(x => x === '-' ? null : x);
+const sameTree = (a, b) => a.every((v, i) => v === b[i]);
+
+function newId() {
+  return Math.floor(Math.random() * 0xfffffff).toString(16).padStart(7, '0');
+}
+
+function newRepo() {
+  return { commits: {}, branches: {}, head: 'main', work: emptyTree(), index: emptyTree(),
+    remote: {}, tracking: {}, merging: null, clock: 0, used: new Set(), switches: [] };
+}
+function makeCommit(S, parents, tree, msg) {
+  const id = newId();
+  S.commits[id] = { id, parents, tree: tree.slice(), msg, t: ++S.clock };
+  return id;
+}
+const treeOf = (S, id) => id ? S.commits[id].tree : emptyTree();
+const headId = S => S.branches[S.head];
+const headTree = S => treeOf(S, headId(S));
+function resetWork(S) { S.work = headTree(S).slice(); S.index = headTree(S).slice(); }
+
+function ancestors(S, id) {
+  const set = new Set(), stack = [id];
+  while (stack.length) {
+    const c = stack.pop();
+    if (!c || set.has(c)) continue;
+    set.add(c);
+    stack.push(...S.commits[c].parents);
+  }
+  return set;
+}
+const isAncestor = (S, a, b) => ancestors(S, b).has(a);
+function mergeBase(S, a, b) {
+  const A = ancestors(S, a);
+  let best = null;
+  for (const c of ancestors(S, b)) {
+    if (A.has(c) && (!best || S.commits[c].t > S.commits[best].t)) best = c;
+  }
+  return best;
+}
+function aheadBehind(S, a, b) {
+  const A = ancestors(S, a), B = ancestors(S, b);
+  let ahead = 0, behind = 0;
+  A.forEach(c => { if (!B.has(c)) ahead++; });
+  B.forEach(c => { if (!A.has(c)) behind++; });
+  return [ahead, behind];
+}
+// 作業台かステージ台が HEAD と違う＝未コミットの変更あり
+const isDirty = S => S.work.some((v, i) => v !== headTree(S)[i]) || S.index.some((v, i) => v !== headTree(S)[i]);
+
+// レベル用の盤面を組み立てる。commits のキーは仮名で、実 ID は毎回ランダムに振る
+function build(spec) {
+  const S = newRepo();
+  const ids = {};
+  for (const [key, c] of Object.entries(spec.commits)) {
+    ids[key] = makeCommit(S, (c.parents || []).map(p => ids[p]), t(c.tree), c.msg);
+  }
+  const map = o => Object.fromEntries(Object.entries(o || {}).map(([b, k]) => [b, ids[k]]));
+  S.branches = map(spec.branches);
+  S.remote = map(spec.remote || spec.branches);
+  S.tracking = spec.tracking ? map(spec.tracking) : { ...S.remote };
+  S.head = spec.head || 'main';
+  resetWork(S);
+  if (spec.work) S.work = t(spec.work);
+  if (spec.index) S.index = t(spec.index);
+  return S;
+}
+
+function tokenize(line) {
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(line))) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+const parsePos = s => /^[1-5]$/.test(s) ? Number(s) - 1 : -1;
+const parseFruit = s => ALIAS[(s || '').replace(/️/g, '').toLowerCase()] || ALIAS[(s || '').replace(/️/g, '')] || null;
+const validBranchName = s => /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(s) && !s.startsWith('origin/');
+
+// 1 行のコマンドを実行して出力行を返す。ゲーム進行系（level 等）は扱わず null を返す
+function exec(S, line) {
+  const out = [];
+  const p = (text, cls = 'out') => out.push({ text, cls });
+  const args = tokenize(line);
+  if (!args.length) return out;
+  const [cmd, ...rest] = args;
+  // 課題で「このコマンドを使ったか」を判定するために記録する
+  S.used.add(cmd === 'git' ? `git ${rest[0]}` : cmd);
+
+  if (cmd === 'echo') {
+    // 本物のシェルと同じ「echo 中身 > ファイル」の形。> の前後の空白は有っても無くてもよい
+    const m = line.trim().match(/^echo\s+["']?(.+?)["']?\s*>\s*([1-5])$/);
+    const fruit = m && parseFruit(m[1]);
+    if (!m) { p('使い方: echo <果物> > <ポジション1〜5>   例: echo apple > 3', 'err'); return out; }
+    if (!fruit) { p(`「${m[1]}」という果物はない。fruits で一覧`, 'err'); return out; }
+    const pos = parsePos(m[2]);
+    const old = S.work[pos];
+    S.work[pos] = fruit;
+    p(`作業台 ${pos + 1}: ${show(old)} → ${show(fruit)}`, 'dim');
+    return out;
+  }
+  if (cmd === 'rm') {
+    const pos = parsePos(rest[0]);
+    if (pos < 0) { p('使い方: rm <ポジション1〜5>', 'err'); return out; }
+    const old = S.work[pos];
+    S.work[pos] = null;
+    p(`作業台 ${pos + 1}: ${show(old)} → （空）`, 'dim');
+    return out;
+  }
+  if (cmd === 'fruits') {
+    p(FRUITS.map(([en, em, ja]) => `${em} ${en} (${ja})`).join('\n'));
+    return out;
+  }
+  if (cmd !== 'git') return null;
+
+  const [sub, ...a] = rest;
+  const git = GIT[sub];
+  if (!git) { p(sub ? `git: '${sub}' is not a git command.` : '使い方: git <コマンド>   help で一覧', 'err'); return out; }
+  git(S, a, p);
+  return out;
+}
+
+function describeChanges(from, to) {
+  const lines = [];
+  for (let i = 0; i < N; i++) if (from[i] !== to[i]) lines.push(`${i + 1}: ${show(from[i])} → ${show(to[i])}`);
+  return lines;
+}
+
+function resolveRef(S, name) {
+  if (name === 'HEAD') return headId(S);
+  if (S.branches[name]) return S.branches[name];
+  if (name.startsWith('origin/') && S.tracking[name.slice(7)]) return S.tracking[name.slice(7)];
+  return null;
+}
+
+function switchTo(S, name, p) {
+  if (S.merging) { p('error: マージの途中。コンフリクトを解決して commit するか、git merge --abort で取り消して', 'err'); return; }
+  if (name === S.head) { p(`Already on '${name}'`); return; }
+  let created = false;
+  if (!S.branches[name]) {
+    if (!S.tracking[name]) { p(`error: pathspec '${name}' did not match any branch`, 'err'); return; }
+    if (Object.keys(S.branches).length >= MAX_BASKETS) { p('error: バスケットは5つまで。git branch -d で減らして', 'err'); return; }
+    S.branches[name] = S.tracking[name];
+    created = true;
+  }
+  const from = headTree(S), to = treeOf(S, S.branches[name]);
+  // 実際の git と同じく、未コミットの変更が上書きされる時だけ拒否し、それ以外は持ち越す
+  const blocked = [];
+  for (let i = 0; i < N; i++) {
+    const touched = S.work[i] !== from[i] || S.index[i] !== from[i];
+    if (touched && to[i] !== from[i]) blocked.push(i + 1);
+  }
+  if (blocked.length) {
+    if (created) delete S.branches[name];
+    p(`error: ポジション ${blocked.join(', ')} の未コミットの変更が上書きされる。`, 'err');
+    p('先に commit するか、git restore で作業台を戻して', 'err');
+    return;
+  }
+  for (let i = 0; i < N; i++) {
+    if (S.work[i] === from[i] && S.index[i] === from[i]) { S.work[i] = to[i]; S.index[i] = to[i]; }
+  }
+  S.head = name;
+  // 課題で「どの順に持ち替えたか」を判定するために記録する
+  S.switches.push(name);
+  if (created) p(`branch '${name}' set up to track 'origin/${name}'.`);
+  p(`Switched to branch '${name}'`, 'ok');
+}
+
+function createBranch(S, name, p) {
+  if (!validBranchName(name)) { p(`fatal: '${name}' はブランチ名に使えない`, 'err'); return false; }
+  if (S.branches[name]) { p(`fatal: a branch named '${name}' already exists`, 'err'); return false; }
+  if (Object.keys(S.branches).length >= MAX_BASKETS) { p('error: バスケットは5つまで。git branch -d で減らして', 'err'); return false; }
+  S.branches[name] = headId(S);
+  return true;
+}
+
+function restore(S, positions, staged, p) {
+  const ht = headTree(S);
+  for (const i of positions) {
+    if (staged) { S.index[i] = ht[i]; p(`ステージ台 ${i + 1} を戻した: ${show(S.index[i])}`, 'dim'); }
+    else if (isConflict(S.index[i])) { p(`error: ${i + 1} はコンフリクト中。echo で果物を選んで`, 'err'); }
+    else { S.work[i] = S.index[i]; p(`作業台 ${i + 1} を戻した: ${show(S.work[i])}`, 'dim'); }
+  }
+}
+
+function doMerge(S, target, label, p) {
+  if (S.merging) { p('error: すでにマージの途中', 'err'); return; }
+  if (isDirty(S)) { p('error: 未コミットの変更がある。先に commit してからマージして', 'err'); return; }
+  const head = headId(S);
+  if (target === head || isAncestor(S, target, head)) { p('Already up to date.'); return; }
+  if (isAncestor(S, head, target)) {
+    const lines = describeChanges(headTree(S), treeOf(S, target));
+    S.branches[S.head] = target;
+    resetWork(S);
+    p(`Updating ${head}..${target}`);
+    p('Fast-forward', 'ok');
+    lines.forEach(l => p(' ' + l, 'dim'));
+    return;
+  }
+  const base = treeOf(S, mergeBase(S, head, target));
+  const ours = headTree(S), theirs = treeOf(S, target);
+  const merged = [], conflicts = [];
+  for (let i = 0; i < N; i++) {
+    const [b, o, th] = [base[i], ours[i], theirs[i]];
+    if (o === th || th === b) merged.push(o);
+    else if (o === b) merged.push(th);
+    else { merged.push({ ours: o, theirs: th }); conflicts.push(i); }
+  }
+  if (!conflicts.length) {
+    const id = makeCommit(S, [head, target], merged, `Merge ${label}`);
+    S.branches[S.head] = id;
+    resetWork(S);
+    p(`Merge made by the 'ort' strategy.`, 'ok');
+    describeChanges(ours, merged).forEach(l => p(' ' + l, 'dim'));
+    return;
+  }
+  S.merging = { theirs: target, label };
+  S.work = merged.slice();
+  S.index = merged.slice();
+  conflicts.forEach(i => p(`CONFLICT (content): Merge conflict in ${i + 1}  ${show(ours[i])} と ${show(theirs[i])} がぶつかった`, 'conflict'));
+  p('Automatic merge failed; fix conflicts and then commit the result.', 'conflict');
+  p('ヒント: echo <果物> > <ポジション> か git checkout --ours / --theirs <ポジション> で1つ選ぶ → git add → git commit', 'info');
+}
+
+function doFetch(S, p) {
+  let any = false;
+  for (const [b, id] of Object.entries(S.remote)) {
+    if (S.tracking[b] !== id) {
+      p(S.tracking[b] ? `   ${S.tracking[b]}..${id}  ${b} -> origin/${b}` : ` * [new branch]  ${b} -> origin/${b}`, 'dim');
+      S.tracking[b] = id;
+      any = true;
+    }
+  }
+  for (const b of Object.keys(S.tracking)) if (!S.remote[b]) delete S.tracking[b];
+  return any;
+}
+
+// コンフリクトでどちらの果物を残すか。-2 / -3 は本物の git でも --ours / --theirs の短い書き方
+const SIDE_FLAGS = { '--ours': 'ours', '-2': 'ours', '--theirs': 'theirs', '-3': 'theirs' };
+
+function pickSide(S, side, args, usage, p) {
+  const positions = args.filter(x => x !== '--').map(parsePos);
+  if (!positions.length || positions.some(i => i < 0)) { p(`使い方: ${usage} <ポジション>`, 'err'); return; }
+  for (const i of positions) {
+    if (!isConflict(S.work[i])) { p(`error: ${i + 1} はコンフリクトしていない`, 'err'); continue; }
+    S.work[i] = S.work[i][side];
+    p(`作業台 ${i + 1}: ${show(S.work[i])} を選んだ（${side}）。git add で確定`, 'dim');
+  }
+}
+
+const GIT = {
+  status(S, a, p) {
+    const ht = headTree(S);
+    p(`On branch ${S.head}`);
+    const tr = S.tracking[S.head];
+    if (tr) {
+      const [ahead, behind] = aheadBehind(S, headId(S), tr);
+      if (ahead && behind) p(`Your branch and 'origin/${S.head}' have diverged (${ahead} と ${behind} commit)`, 'info');
+      else if (ahead) p(`Your branch is ahead of 'origin/${S.head}' by ${ahead} commit.  (git push で届けられる)`, 'info');
+      else if (behind) p(`Your branch is behind 'origin/${S.head}' by ${behind} commit.  (git pull で取り込める)`, 'info');
+      else p(`Your branch is up to date with 'origin/${S.head}'.`);
+    }
+    const unmerged = [], staged = [], unstaged = [];
+    for (let i = 0; i < N; i++) {
+      if (isConflict(S.index[i])) { unmerged.push(i); continue; }
+      if (S.index[i] !== ht[i]) staged.push(i);
+      if (S.work[i] !== S.index[i]) unstaged.push(i);
+    }
+    if (S.merging) p('You have unmerged paths.  (マージ中)', 'conflict');
+    if (staged.length) {
+      p('Changes to be committed:  （ステージ台に乗っている）');
+      staged.forEach(i => p(`    ${i + 1}: ${show(ht[i])} → ${show(S.index[i])}`, 'ok'));
+    }
+    if (unmerged.length) {
+      p('Unmerged paths:  （果物がぶつかっている）');
+      unmerged.forEach(i => p(`    both modified: ${i + 1}  作業台は ${show(S.work[i])}`, 'conflict'));
+    }
+    if (unstaged.length) {
+      p('Changes not staged for commit:  （作業台だけで変わっている）');
+      unstaged.forEach(i => p(`    ${i + 1}: ${show(S.index[i])} → ${show(S.work[i])}`, 'del'));
+    }
+    if (!staged.length && !unstaged.length && !unmerged.length) {
+      p(S.merging ? 'All conflicts fixed but you are still merging.  (git commit でマージ完了)' : 'nothing to commit, working tree clean', S.merging ? 'info' : 'out');
+    }
+  },
+
+  add(S, a, p) {
+    if (!a.length) { p('使い方: git add <ポジション> / git add .', 'err'); return; }
+    const all = a.some(x => x === '.' || x === '-A' || x === '--all');
+    const positions = all ? [...Array(N).keys()] : a.map(parsePos);
+    if (positions.some(i => i < 0)) { p(`fatal: pathspec '${a.find(x => parsePos(x) < 0)}' did not match any files`, 'err'); return; }
+    let changed = 0, errors = 0;
+    for (const i of positions) {
+      if (isConflict(S.work[i])) { p(`error: ${i + 1} はまだ果物がぶつかったまま。echo で1つ選んでから add して`, 'err'); errors++; continue; }
+      if (S.index[i] !== S.work[i]) {
+        S.index[i] = S.work[i];
+        p(`ステージ台 ${i + 1}: ${show(S.index[i])}`, 'dim');
+        changed++;
+      }
+    }
+    if (!changed && !errors) p('（ステージ台に乗せる変更なし）', 'dim');
+  },
+
+  commit(S, a, p) {
+    let msg = null, all = false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === '-m') msg = a[++i] ?? null;
+      else if (a[i] === '-am' || a[i] === '-a') { all = true; if (a[i] === '-am') msg = a[++i] ?? null; }
+      else if (a[i] === '--no-edit') { /* マージ時の既定メッセージをそのまま使う */ }
+    }
+    if (all) for (let i = 0; i < N; i++) if (!isConflict(S.work[i])) S.index[i] = S.work[i];
+    if (S.index.some(isConflict)) {
+      p('error: Committing is not possible because you have unmerged files.', 'err');
+      p('ヒント: echo で果物を1つ選び、git add してから commit', 'info');
+      return;
+    }
+    const ht = headTree(S);
+    if (!S.merging && sameTree(S.index, ht)) {
+      p(`On branch ${S.head}`);
+      p(S.work.some((v, i) => v !== ht[i]) ? 'no changes added to commit  (先に git add でステージ台に乗せて)' : 'nothing to commit, working tree clean', 'err');
+      return;
+    }
+    if (!msg && S.merging) msg = `Merge ${S.merging.label}`;
+    if (!msg) { p('error: コミットメッセージが必要。git commit -m "メッセージ"', 'err'); return; }
+    const parents = S.merging ? [headId(S), S.merging.theirs] : [headId(S)];
+    const id = makeCommit(S, parents, S.index, msg);
+    const lines = describeChanges(ht, S.index);
+    S.branches[S.head] = id;
+    S.merging = null;
+    p(`[${S.head} ${id}] ${msg}`, 'ok');
+    p(` ${lines.length} file${lines.length === 1 ? '' : 's'} changed`, 'dim');
+  },
+
+  restore(S, a, p) {
+    const flag = a.find(x => SIDE_FLAGS[x]);
+    if (flag) { pickSide(S, SIDE_FLAGS[flag], a.filter(x => x !== flag), `git restore ${flag}`, p); return; }
+    const staged = a.includes('--staged');
+    const pos = a.filter(x => !x.startsWith('--'));
+    const all = pos.includes('.');
+    const positions = all ? [...Array(N).keys()] : pos.map(parsePos);
+    if (!positions.length || positions.some(i => i < 0)) { p('使い方: git restore <ポジション> / git restore --staged <ポジション>', 'err'); return; }
+    restore(S, positions, staged, p);
+  },
+
+  checkout(S, a, p) {
+    if (a[0] === '-b') {
+      if (!a[1]) { p('使い方: git checkout -b <ブランチ名>', 'err'); return; }
+      if (S.merging) { p('error: マージの途中', 'err'); return; }
+      if (createBranch(S, a[1], p)) { S.head = a[1]; p(`Switched to a new branch '${a[1]}'`, 'ok'); }
+      return;
+    }
+    if (SIDE_FLAGS[a[0]]) { pickSide(S, SIDE_FLAGS[a[0]], a.slice(1), `git checkout ${a[0]}`, p); return; }
+    const pathArgs = a[0] === '--' ? a.slice(1) : (a.length && a.every(x => parsePos(x) >= 0) ? a : null);
+    if (pathArgs) { GIT.restore(S, pathArgs, p); return; }
+    if (!a[0]) { p('使い方: git checkout <ブランチ名>', 'err'); return; }
+    if (a[0].startsWith('-')) {
+      p(`error: unknown switch '${a[0].replace(/^-+/, '')}'`, 'err');
+      if (S.merging) p('ヒント: ぶつかった果物を選ぶなら git checkout --ours <ポジション>（今のバスケット側）か --theirs <ポジション>（取り込む側）。短く -2 / -3 とも書ける', 'info');
+      return;
+    }
+    switchTo(S, a[0], p);
+  },
+
+  switch(S, a, p) {
+    if (a[0] === '-c') {
+      if (!a[1]) { p('使い方: git switch -c <ブランチ名>', 'err'); return; }
+      if (S.merging) { p('error: マージの途中', 'err'); return; }
+      if (createBranch(S, a[1], p)) { S.head = a[1]; p(`Switched to a new branch '${a[1]}'`, 'ok'); }
+      return;
+    }
+    if (!a[0]) { p('使い方: git switch <ブランチ名>', 'err'); return; }
+    switchTo(S, a[0], p);
+  },
+
+  branch(S, a, p) {
+    if (!a.length || a[0] === '-a' || a[0] === '-r') {
+      if (a[0] !== '-r') Object.keys(S.branches).forEach(b => p(`${b === S.head ? '* ' : '  '}${b}`, b === S.head ? 'ok' : 'out'));
+      if (a[0]) Object.keys(S.tracking).forEach(b => p(`  ${a[0] === '-a' ? 'remotes/' : ''}origin/${b}`, 'del'));
+      return;
+    }
+    if (a[0] === '-d' || a[0] === '-D') {
+      const name = a[1];
+      if (!S.branches[name]) { p(`error: branch '${name}' not found.`, 'err'); return; }
+      if (name === S.head) { p(`error: 今持っているバスケット '${name}' は消せない。別のブランチに移ってから`, 'err'); return; }
+      if (a[0] === '-d' && !isAncestor(S, S.branches[name], headId(S))) {
+        p(`error: The branch '${name}' is not fully merged.  (消すなら -D)`, 'err');
+        return;
+      }
+      p(`Deleted branch ${name} (was ${S.branches[name]}).`, 'ok');
+      delete S.branches[name];
+      return;
+    }
+    if (createBranch(S, a[0], p)) p(`バスケット '${a[0]}' を作った（持ち替えは git checkout ${a[0]}）`, 'dim');
+  },
+
+  merge(S, a, p) {
+    if (a[0] === '--abort') {
+      if (!S.merging) { p('fatal: There is no merge to abort.', 'err'); return; }
+      S.merging = null;
+      resetWork(S);
+      // 課題で「マージをやめたか」を判定するために記録する
+      S.aborted = true;
+      p('マージを取り消した', 'ok');
+      return;
+    }
+    if (!a[0]) { p('使い方: git merge <ブランチ名>', 'err'); return; }
+    const target = resolveRef(S, a[0]);
+    if (!target) { p(`merge: ${a[0]} - not something we can merge`, 'err'); return; }
+    const label = a[0].startsWith('origin/') ? `remote-tracking branch '${a[0]}'` : `branch '${a[0]}'`;
+    doMerge(S, target, label, p);
+  },
+
+  fetch(S, a, p) {
+    if (!doFetch(S, p)) p('（新しい変更なし）', 'dim');
+  },
+
+  pull(S, a, p) {
+    if (S.merging) { p('error: マージの途中', 'err'); return; }
+    doFetch(S, p);
+    const tr = S.tracking[S.head];
+    if (!tr) { p(`There is no tracking information for the current branch.  (origin に '${S.head}' がない)`, 'err'); return; }
+    doMerge(S, tr, `branch '${S.head}' of origin`, p);
+  },
+
+  push(S, a, p) {
+    const pos = a.filter(x => !x.startsWith('-'));
+    if (pos.length && pos[0] !== 'origin') { p(`fatal: '${pos[0]}' does not appear to be a git repository`, 'err'); return; }
+    const b = pos[1] || S.head;
+    const local = S.branches[b];
+    if (!local) { p(`error: src refspec ${b} does not match any`, 'err'); return; }
+    const r = S.remote[b];
+    if (r === local) { p('Everything up-to-date'); return; }
+    if (r && !isAncestor(S, r, local)) {
+      p('To origin', 'out');
+      p(` ! [rejected]        ${b} -> ${b} (fetch first)`, 'err');
+      p('error: failed to push some refs to origin', 'err');
+      p('ヒント: origin に知らない変更がある。git pull で取り込んでから push', 'info');
+      return;
+    }
+    S.remote[b] = local;
+    S.tracking[b] = local;
+    p('To origin', 'out');
+    p(r ? `   ${r}..${local}  ${b} -> ${b}` : ` * [new branch]      ${b} -> ${b}`, 'ok');
+  },
+
+  log(S, a, p) {
+    const start = a[0] && !a[0].startsWith('-') ? resolveRef(S, a[0]) : headId(S);
+    if (!start) { p(`fatal: ambiguous argument '${a[0]}'`, 'err'); return; }
+    const deco = {};
+    const addDeco = (id, s) => { (deco[id] = deco[id] || []).push(s); };
+    Object.entries(S.branches).forEach(([b, id]) => addDeco(id, b === S.head ? `HEAD -> ${b}` : b));
+    Object.entries(S.tracking).forEach(([b, id]) => addDeco(id, `origin/${b}`));
+    const list = [...ancestors(S, start)].map(id => S.commits[id]).sort((x, y) => y.t - x.t);
+    for (const c of list) {
+      const d = deco[c.id] ? ` (${deco[c.id].join(', ')})` : '';
+      p(`${c.id}${d} ${c.msg}${c.parents.length > 1 ? '  [合流]' : ''}`, 'out');
+      p(`        ${c.tree.map(show).join(' ')}`, 'dim');
+    }
+  },
+
+  diff(S, a, p) {
+    const staged = a.includes('--staged') || a.includes('--cached');
+    const from = staged ? headTree(S) : S.index, to = staged ? S.index : S.work;
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      if (isConflict(from[i]) || isConflict(to[i]) || from[i] === to[i]) continue;
+      p(`--- ${i + 1}`, 'dim');
+      if (from[i]) p(`- ${show(from[i])}`, 'del');
+      if (to[i]) p(`+ ${show(to[i])}`, 'add');
+      any = true;
+    }
+    if (!any) p(staged ? '（ステージ台と HEAD に差なし）' : '（作業台とステージ台に差なし）', 'dim');
+  },
+};
+// main の先頭がマージの記録（親が 2 つ）になっているか
+const MERGED = S => S.commits[S.branches.main].parents.length === 2;
+
+const LEVELS = [
+  {
+    title: '作業台をのぞく',
+    story: '誰かが作業台に果物を置いていったらしい。でも作業台とステージ台は暗くて見えない。git status を打って、中をのぞいてみよう。',
+    setup: () => build({ commits: { c0: { tree: '- - - - -', msg: 'はじまり' } }, branches: { main: 'c0' }, work: 'apple - grape - -' }),
+    tasks: [
+      ['git status で作業台を明るくする', S => S.used.has('git status')],
+    ],
+    targets: [],
+    learn: [['git status', '作業台とステージ台の様子を見る（暗いのが明るくなる）']],
+    hints: ['git status'],
+  },
+  {
+    title: '果物を置いてみる',
+    story: 'まず git status で作業台を明るくしよう。それから好きな果物を置いてみる。下の果物ボタンを押すと echo 🍎 > まで入るので、続けて置き場所の番号（1〜5）を打って Enter。',
+    setup: () => build({ commits: { c0: { tree: '- - - - -', msg: 'はじまり' } }, branches: { main: 'c0' } }),
+    tasks: [
+      ['作業台に果物を置く', S => S.work.some(v => v !== null)],
+    ],
+    targets: [],
+    learn: [['echo apple > 1', '作業台の 1 に🍎を置く']],
+    hints: ['echo apple > 1'],
+  },
+  {
+    title: 'ステージ台に乗せる',
+    story: '作業台の🍎と🍊を、ステージ台に乗せよう。ステージ台は「次にバスケットに入れるもの」を並べておく場所。',
+    setup: () => build({ commits: { c0: { tree: '- - - - -', msg: 'はじまり' } }, branches: { main: 'c0' }, work: 'apple orange - - -' }),
+    tasks: [
+      ['🍎をステージ台に乗せる', S => S.index[0] === 'apple'],
+      ['🍊をステージ台に乗せる', S => S.index[1] === 'orange'],
+    ],
+    targets: [['ステージ台', 'apple orange - - -']],
+    learn: [['git add 1', '1 をステージ台に乗せる（git add . で全部）']],
+    hints: ['git add 1', 'git add 2'],
+  },
+  {
+    title: 'バスケットに入れる',
+    story: 'ステージ台に乗った🍎と🍊を、main バスケットに入れよう。入れる時はひとことメモ（メッセージ）を付ける。',
+    setup: () => build({ commits: { c0: { tree: '- - - - -', msg: 'はじまり' } }, branches: { main: 'c0' }, work: 'apple orange - - -', index: 'apple orange - - -' }),
+    tasks: [
+      ['main バスケットに入れる', S => sameTree(treeOf(S, S.branches.main), t('apple orange - - -'))],
+    ],
+    targets: [['ローカル main', 'apple orange - - -']],
+    learn: [['git commit -m "メモ"', 'ステージ台の中身をバスケットに入れる']],
+    hints: ['git commit -m "りんごとみかん"'],
+  },
+  {
+    title: '通しでやってみる',
+    story: '置く → 乗せる → 入れる を通しでやってみよう。🍌を 3 に置いて、main バスケットに入れるまで。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange - - -', msg: 'りんごとみかん' } }, branches: { main: 'c0' } }),
+    tasks: [
+      ['作業台の 3 に🍌を置く', S => S.work[2] === 'banana'],
+      ['🍌をステージ台に乗せる', S => S.index[2] === 'banana'],
+      ['🍌を main バスケットに入れる', S => treeOf(S, S.branches.main)[2] === 'banana'],
+    ],
+    targets: [['ローカル main', 'apple orange banana - -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['echo banana > 3', '置く'], ['git add 3', '乗せる'], ['git commit -m "バナナ"', '入れる']],
+    hints: ['echo banana > 3', 'git add 3', 'git commit -m "バナナを追加"'],
+  },
+  {
+    title: '作業台から取り除く',
+    story: '🍌が傷んでいた。まずは作業台の 3 から取り除こう。バスケットの中はまだそのままでいい。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange banana - -', msg: 'バナナを追加' } }, branches: { main: 'c0' } }),
+    tasks: [
+      ['作業台の 3 から🍌を取り除く', S => S.work[2] === null],
+    ],
+    targets: [['作業台', 'apple orange - - -']],
+    learn: [['rm 3', '作業台の 3 を空にする']],
+    hints: ['rm 3'],
+  },
+  {
+    title: '取り除いたことを入れる',
+    story: '作業台からは🍌を取り除いた。でもバスケットにはまだ🍌が残っている。「3 が空になった」ことも、いつもの add → commit でバスケットに入れられる。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange banana - -', msg: 'バナナを追加' } }, branches: { main: 'c0' }, work: 'apple orange - - -' }),
+    tasks: [
+      ['空になった 3 をステージ台に乗せる', S => S.index[2] === null],
+      ['🍌のない状態を main に入れる', S => sameTree(treeOf(S, S.branches.main), t('apple orange - - -'))],
+    ],
+    targets: [['ローカル main', 'apple orange - - -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git add 3', '空になった 3 を乗せる'], ['git commit -m "バナナを外す"', '入れる']],
+    hints: ['git add 3', 'git commit -m "バナナを外す"'],
+  },
+  {
+    title: '歴史をひらく',
+    story: 'これまで main バスケットに何を入れてきたか、記録が残っている。git log を打つと、左下の「ログとツリー」に歴史がひらく。新しい記録が上、古い記録が下。',
+    setup: () => build({
+      commits: {
+        c0: { tree: '- - - - -', msg: 'はじまり' },
+        c1: { parents: ['c0'], tree: 'apple - - - -', msg: 'りんごを追加' },
+        c2: { parents: ['c1'], tree: 'apple orange - - -', msg: 'みかんを追加' },
+        c3: { parents: ['c2'], tree: 'apple orange banana - -', msg: 'バナナを追加' },
+        c4: { parents: ['c3'], tree: 'apple orange - - -', msg: 'バナナを外す' },
+      },
+      branches: { main: 'c4' },
+    }),
+    tasks: [
+      ['git log で歴史をひらく', S => S.used.has('git log')],
+    ],
+    targets: [],
+    learn: [['git log', 'これまでの記録（コミット）を、新しい順に見る']],
+    hints: ['git log'],
+  },
+  {
+    title: '選んで乗せる',
+    story: '作業台に、今入れていい🥝と、まだ入れたくない🍇が置いてある。git status でのぞいて、🥝だけを main に入れよう。🍇は作業台に残す。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange - - -', msg: 'りんごとみかん' } }, branches: { main: 'c0' }, work: 'apple orange kiwi - grape' }),
+    tasks: [
+      ['git status で様子を見る', S => S.used.has('git status')],
+      ['🥝だけ main に入れる（🍇は作業台に残す）', S => sameTree(treeOf(S, S.branches.main), t('apple orange kiwi - -')) && S.work[4] === 'grape'],
+    ],
+    targets: [['ローカル main', 'apple orange kiwi - -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git status', 'のぞく'], ['git add 3', '🥝だけ乗せる']],
+    hints: ['git status', 'git add 3（5 は add しない）', 'git commit -m "キウイを追加"'],
+  },
+  {
+    title: 'みんなのお店に届ける',
+    story: '左がリモート（origin）、みんなが見ているお店のバスケット。🍇を 4 に置いて main に入れて、origin に届けよう。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange kiwi - -', msg: 'キウイを追加' } }, branches: { main: 'c0' } }),
+    tasks: [
+      ['main の 4 に🍇を入れる', S => treeOf(S, S.branches.main)[3] === 'grape'],
+      ['origin の main に届ける', S => treeOf(S, S.remote.main)[3] === 'grape'],
+    ],
+    targets: [['origin/main', 'apple orange kiwi grape -']],
+    learn: [['git push', '今のバスケットを origin に届ける']],
+    hints: ['echo grape > 4 → git add 4 → git commit -m "ぶどうを追加"', 'git push'],
+  },
+  {
+    title: '仲間の変更を受け取る',
+    story: '仲間が、こちらには無い🍍を origin に届けたらしい。こちらは🍇を 4 に置いてバスケットに入れ、push しよう。弾かれたら、先に仲間の変更を受け取ってから。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange kiwi - -', msg: 'キウイを追加' },
+        c1: { parents: ['c0'], tree: 'apple orange kiwi - pineapple', msg: 'パイナップルを追加（仲間）' },
+      },
+      branches: { main: 'c0' }, remote: { main: 'c1' }, tracking: { main: 'c0' },
+    }),
+    tasks: [
+      ['main の 4 に🍇を入れる', S => treeOf(S, S.branches.main)[3] === 'grape'],
+      ['仲間の🍍を受け取る', S => treeOf(S, S.branches.main)[4] === 'pineapple'],
+      ['origin の main に両方届ける', S => sameTree(treeOf(S, S.remote.main), t('apple orange kiwi grape pineapple'))],
+    ],
+    targets: [['origin/main', 'apple orange kiwi grape pineapple']],
+    learn: [['git pull', 'origin の新しい変更を受け取る']],
+    hints: ['echo grape > 4 → git add 4 → git commit -m "ぶどうを追加"', 'git push（弾かれるはず）', 'git pull', 'git push'],
+  },
+  {
+    title: '仲間のバスケットを取ってくる',
+    story: '仲間が origin に feature バスケットを作って、🍒を入れてくれた。手元にはまだ feature が無い。origin から取ってきて、持ち替えよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange - grape -', msg: '盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple orange - grape cherry', msg: 'さくらんぼを追加（仲間）' },
+      },
+      branches: { main: 'c0' }, remote: { main: 'c0', feature: 'c1' },
+    }),
+    tasks: [
+      ['origin の feature を手元に取ってくる', S => !!S.branches.feature],
+      ['feature バスケットを持つ', S => S.head === 'feature'],
+    ],
+    targets: [['ローカル feature', 'apple orange - grape cherry']],
+    learn: [['git checkout feature', 'origin にある feature を手元に取ってきて持ち替える']],
+    hints: ['git checkout feature'],
+  },
+  {
+    title: 'feature に入れる',
+    story: '取ってきた feature バスケットに、🍌を 3 に置いて入れよう。main バスケットはそのまま。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange - grape -', msg: '盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple orange - grape cherry', msg: 'さくらんぼを追加（仲間）' },
+      },
+      branches: { main: 'c0', feature: 'c1' }, head: 'feature',
+    }),
+    tasks: [
+      ['feature の 3 に🍌を入れる（main はそのまま）', S => S.branches.feature && treeOf(S, S.branches.feature)[2] === 'banana' && treeOf(S, S.branches.main)[2] === null],
+    ],
+    targets: [['ローカル feature', 'apple orange banana grape cherry']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['echo banana > 3', '置く'], ['git add 3', '乗せる'], ['git commit -m "バナナ"', '入れる']],
+    hints: ['git status', 'echo banana > 3', 'git add 3', 'git commit -m "バナナを追加"'],
+  },
+  {
+    title: 'feature を届ける',
+    story: '手元の feature には🍌が入ったけれど、origin の feature にはまだ無い。今は main を持っている。持ち替えずに、feature だけを名前で指定して origin に届けよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange - grape -', msg: '盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple orange - grape cherry', msg: 'さくらんぼを追加（仲間）' },
+        c2: { parents: ['c1'], tree: 'apple orange banana grape cherry', msg: 'バナナを追加' },
+      },
+      branches: { main: 'c0', feature: 'c2' }, remote: { main: 'c0', feature: 'c1' },
+    }),
+    tasks: [
+      ['origin の feature の 3 に🍌を届ける', S => S.remote.feature && treeOf(S, S.remote.feature)[2] === 'banana'],
+    ],
+    targets: [['origin/feature', 'apple orange banana grape cherry']],
+    learn: [['git push origin feature', 'feature を origin に届ける（名前で指定）']],
+    hints: ['git push origin feature'],
+  },
+  {
+    title: '新しいバスケットを作る',
+    story: '贈り物用に、自分だけの新しいバスケット gift を作って持ち替えよう。中身は今持っている main と同じ所から始まる。',
+    setup: () => build({ commits: { c0: { tree: 'apple orange - grape -', msg: '盛り合わせ' } }, branches: { main: 'c0' } }),
+    tasks: [
+      ['gift バスケットを作る', S => !!S.branches.gift],
+      ['gift バスケットを持つ', S => S.head === 'gift'],
+    ],
+    targets: [['ローカル gift', 'apple orange - grape -']],
+    learn: [['git checkout -b gift', '新しいバスケット gift を作って持ち替える']],
+    hints: ['git checkout -b gift'],
+  },
+  {
+    title: '持ち替えるだけ',
+    story: 'main と feature、2つのバスケットがある。feature に持ち替えてみよう。作業台とステージ台の中身が、持ったバスケットに合わせて入れ替わる。見終わったら main に戻ろう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - - - -', msg: 'りんごを追加' },
+        c1: { parents: ['c0'], tree: 'apple - - kiwi -', msg: 'キウイを追加' },
+      },
+      branches: { main: 'c0', feature: 'c1' },
+    }),
+    tasks: [
+      ['feature バスケットに持ち替える', S => S.switches.includes('feature')],
+      ['main バスケットに戻る', S => S.head === 'main' && S.switches.indexOf('main') > S.switches.indexOf('feature') && S.switches.includes('feature')],
+    ],
+    targets: [],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git checkout feature', 'feature に持ち替える'], ['git checkout main', 'main に戻る']],
+    hints: ['git status で作業台を明るくしておくと、入れ替わりが見える', 'git checkout feature', 'git checkout main'],
+  },
+  {
+    title: '持ち替えて届ける',
+    story: '手元の feature には、もう🥝が入っている。でも origin の feature にはまだ無い。feature に持ち替えてから、名前を付けずに git push だけで届けよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - - - -', msg: 'りんごを追加' },
+        c1: { parents: ['c0'], tree: 'apple - - kiwi -', msg: 'キウイを追加' },
+      },
+      branches: { main: 'c0', feature: 'c1' }, remote: { main: 'c0', feature: 'c0' },
+    }),
+    tasks: [
+      ['feature バスケットに持ち替える', S => S.switches.includes('feature')],
+      ['origin の feature の 4 に🥝を届ける', S => S.remote.feature && treeOf(S, S.remote.feature)[3] === 'kiwi'],
+    ],
+    targets: [['origin/feature', 'apple - - kiwi -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git checkout feature', '持ち替える'], ['git push', '今持っているバスケットを届ける']],
+    hints: ['git checkout feature', 'git push'],
+  },
+  {
+    title: 'バスケットを持ち替える',
+    story: 'main には🍊を 2 に、feature には🥝を 4 に。それぞれ別のバスケットに入れて、両方 push しよう。',
+    setup: () => build({ commits: { c0: { tree: 'apple - - - -', msg: 'りんごを追加' } }, branches: { main: 'c0', feature: 'c0' } }),
+    tasks: [
+      ['origin の main の 2 に🍊を届ける（🥝は入れない）', S => sameTree(treeOf(S, S.remote.main), t('apple orange - - -'))],
+      ['origin の feature の 4 に🥝を届ける（🍊は入れない）', S => S.remote.feature && sameTree(treeOf(S, S.remote.feature), t('apple - - kiwi -'))],
+    ],
+    targets: [['origin/main', 'apple orange - - -'], ['origin/feature', 'apple - - kiwi -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git checkout feature', '持ち替える'], ['git push', '今のバスケットを届ける']],
+    hints: ['echo orange > 2 → git add 2 → git commit -m "みかん" → git push', 'git checkout feature', 'echo kiwi > 4 → git add 4 → git commit -m "キウイ" → git push'],
+  },
+  {
+    title: 'バスケットを合わせる',
+    story: 'feature の盛り付けが完成した。main に持ち替えて、feature の中身を取り込み、push しよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - - - -', msg: 'りんごを追加' },
+        c1: { parents: ['c0'], tree: 'apple banana - - -', msg: 'バナナを追加' },
+        c2: { parents: ['c1'], tree: 'apple banana - grape -', msg: 'ぶどうを追加' },
+      },
+      branches: { main: 'c0', feature: 'c2' }, head: 'feature',
+    }),
+    tasks: [
+      ['main に feature を取り込む', S => sameTree(treeOf(S, S.branches.main), t('apple banana - grape -'))],
+      ['origin の main に届ける', S => sameTree(treeOf(S, S.remote.main), t('apple banana - grape -'))],
+    ],
+    targets: [['origin/main', 'apple banana - grape -']],
+    learn: [['git merge feature', '今のバスケットに feature の中身を取り込む']],
+    hints: ['git checkout main', 'git merge feature', 'git push'],
+  },
+  {
+    title: '別々に育ったバスケット',
+    story: 'main と feature が別々に育った。main には🍒、feature には🍍が入っている。違うポジションの変更なら、マージで両方まとめられる。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - kiwi - -', msg: 'キウイを追加' },
+        c1: { parents: ['c0'], tree: 'apple - kiwi cherry -', msg: 'さくらんぼを追加' },
+        c2: { parents: ['c0'], tree: 'apple pineapple kiwi - -', msg: 'パイナップルを追加' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature を main にマージ', S => S.commits[S.branches.main].parents.length === 2 && sameTree(treeOf(S, S.branches.main), t('apple pineapple kiwi cherry -'))],
+      ['origin の main に届ける', S => sameTree(treeOf(S, S.remote.main), t('apple pineapple kiwi cherry -'))],
+    ],
+    targets: [['origin/main', 'apple pineapple kiwi cherry -']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git merge feature', '違うポジションなら両方まとまる'], ['git push', '届ける']],
+    hints: ['git merge feature', 'git push'],
+  },
+  {
+    title: 'コンフリクト',
+    story: 'main と feature が、同じポジション3を別の果物にしてしまった。マージすると果物がぶつかる（コンフリクト）。お客さんの希望は🍌。いつもの echo → add → commit で選び直して、push。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - kiwi - -', msg: 'キウイを追加' },
+        c1: { parents: ['c0'], tree: 'apple - orange - -', msg: '3 をみかんに' },
+        c2: { parents: ['c0'], tree: 'apple - banana - grape', msg: '3 をバナナに、5 にぶどう' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてコンフリクトを起こす', S => !!S.merging || S.commits[S.branches.main].parents.length === 2],
+      ['3 を🍌に決めてマージを仕上げる', S => S.commits[S.branches.main].parents.length === 2 && sameTree(treeOf(S, S.branches.main), t('apple - banana - grape'))],
+      ['origin の main に届ける', S => sameTree(treeOf(S, S.remote.main), t('apple - banana - grape'))],
+    ],
+    targets: [['origin/main', 'apple - banana - grape']],
+    learn: [['echo banana > 3', 'ぶつかった 3 を選び直す（新しいコマンドはなし）']],
+    hints: ['git merge feature', 'echo banana > 3', 'git add 3 → git commit', 'git push'],
+  },
+  {
+    title: 'こちら側を残す',
+    story: 'main と feature が、3 を別の果物にした。マージするとぶつかる。今度のお客さんは「main の🍑がいい」。今持っている main 側を、そのまま残そう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - kiwi - -', msg: 'キウイを追加' },
+        c1: { parents: ['c0'], tree: 'apple - peach - -', msg: '3 をももに' },
+        c2: { parents: ['c0'], tree: 'apple - melon - grape', msg: '3 をメロンに、5 にぶどう' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてぶつける', S => !!S.merging || MERGED(S)],
+      ['3 は🍑のまま、マージを仕上げる', S => MERGED(S) && sameTree(treeOf(S, S.branches.main), t('apple - peach - grape'))],
+    ],
+    targets: [['ローカル main', 'apple - peach - grape']],
+    learn: [['git checkout --ours 3', '今のバスケット（main）側を残す。短く -2 とも書ける']],
+    hints: ['git merge feature', 'git checkout --ours 3', 'git add 3', 'git commit'],
+  },
+  {
+    title: 'あちら側を残す',
+    story: '今度は 2 でぶつかる。お客さんは「feature の🍍がいい」。取り込もうとしている feature 側を残そう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple banana - - -', msg: 'バナナを追加' },
+        c1: { parents: ['c0'], tree: 'apple cherry - - -', msg: '2 をさくらんぼに' },
+        c2: { parents: ['c0'], tree: 'apple pineapple - - kiwi', msg: '2 をパイナップルに、5 にキウイ' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてぶつける', S => !!S.merging || MERGED(S)],
+      ['2 は🍍にして、マージを仕上げる', S => MERGED(S) && sameTree(treeOf(S, S.branches.main), t('apple pineapple - - kiwi'))],
+    ],
+    targets: [['ローカル main', 'apple pineapple - - kiwi']],
+    learn: [['git checkout --theirs 2', '取り込む側（feature）を残す。短く -3 とも書ける']],
+    hints: ['git merge feature', 'git checkout --theirs 2', 'git add 2', 'git commit'],
+  },
+  {
+    title: '2か所でぶつかる',
+    story: '2 と 3 の両方でぶつかる。お客さんの希望は「2 は main の🥭、3 は feature の🍍」。1 マスずつ選ぼう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange banana - -', msg: '盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple mango watermelon - -', msg: '2 をマンゴー、3 をすいかに' },
+        c2: { parents: ['c0'], tree: 'apple pear pineapple - orange', msg: '2 をなし、3 をパイナップル、5 にみかん' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてぶつける', S => !!S.merging || MERGED(S)],
+      ['2 は🥭、3 は🍍にして、マージを仕上げる', S => MERGED(S) && sameTree(treeOf(S, S.branches.main), t('apple mango pineapple - orange'))],
+    ],
+    targets: [['ローカル main', 'apple mango pineapple - orange']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git checkout --ours 2', '2 は main 側'], ['git checkout --theirs 3', '3 は feature 側'], ['git add .', 'まとめて乗せる']],
+    hints: ['git merge feature', 'git checkout --ours 2', 'git checkout --theirs 3', 'git add . → git commit'],
+  },
+  {
+    title: '消した と 変えた',
+    story: 'main では 3 の🍌を外した。feature では 3 を🍒に変えた。これもぶつかる。お客さんは「3 は空がいい」。空に決めよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple orange banana - -', msg: '盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple orange - - -', msg: 'バナナを外す' },
+        c2: { parents: ['c0'], tree: 'apple orange cherry - kiwi', msg: '3 をさくらんぼ、5 にキウイ' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてぶつける', S => !!S.merging || MERGED(S)],
+      ['3 は空にして、マージを仕上げる', S => MERGED(S) && sameTree(treeOf(S, S.branches.main), t('apple orange - - kiwi'))],
+    ],
+    targets: [['ローカル main', 'apple orange - - kiwi']],
+    learn: [['rm 3', 'ぶつかった 3 を空に決める（git checkout --ours 3 でも同じ）']],
+    hints: ['git merge feature', 'rm 3', 'git add 3', 'git commit'],
+  },
+  {
+    title: 'マージをやめる',
+    story: 'feature をマージしたらぶつかった。でも feature はまだ作りかけだったと分かった。今回は取り込まずに、マージをやめて元に戻そう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple - kiwi - -', msg: 'キウイを追加' },
+        c1: { parents: ['c0'], tree: 'apple - orange - -', msg: '3 をみかんに' },
+        c2: { parents: ['c0'], tree: 'apple - banana - -', msg: '3 をバナナに（作りかけ）' },
+      },
+      branches: { main: 'c1', feature: 'c2' },
+    }),
+    tasks: [
+      ['feature をマージしてぶつける', S => !!S.merging || !!S.aborted],
+      ['マージをやめて元に戻す', S => !!S.aborted && !S.merging && sameTree(treeOf(S, S.branches.main), t('apple - orange - -')) && sameTree(S.work, t('apple - orange - -'))],
+    ],
+    targets: [['ローカル main', 'apple - orange - -']],
+    learn: [['git merge --abort', 'マージをやめて、マージする前に戻す']],
+    hints: ['git merge feature', 'git merge --abort'],
+  },
+  {
+    title: 'pull でぶつかる',
+    story: 'こちらは 3 に🍑を入れたが、仲間も 3 に🍒を入れて先に届けていた。push は弾かれ、pull すると 3 でぶつかる。相談の結果、3 はこちらの🍑に決まった。仲間が 5 に入れた🍍は残す。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple banana - - -', msg: 'バナナを追加' },
+        c1: { parents: ['c0'], tree: 'apple banana peach - -', msg: 'ももを追加' },
+        c2: { parents: ['c0'], tree: 'apple banana cherry - pineapple', msg: 'さくらんぼとパイナップル（仲間）' },
+      },
+      branches: { main: 'c1' }, remote: { main: 'c2' }, tracking: { main: 'c0' },
+    }),
+    tasks: [
+      ['pull してぶつける', S => !!S.merging || MERGED(S)],
+      ['3 は🍑にして、マージを仕上げる', S => MERGED(S) && sameTree(treeOf(S, S.branches.main), t('apple banana peach - pineapple'))],
+      ['origin の main に届ける', S => sameTree(treeOf(S, S.remote.main), t('apple banana peach - pineapple'))],
+    ],
+    targets: [['origin/main', 'apple banana peach - pineapple']],
+    learnLabel: '🔁 おさらい（新しいコマンドなし）',
+    learn: [['git pull', '受け取る'], ['git checkout --ours 3', 'こちらの🍑を残す'], ['git push', '届ける']],
+    hints: ['git pull', 'git checkout --ours 3', 'git add 3 → git commit', 'git push'],
+  },
+  {
+    title: '総仕上げ',
+    story: 'feature バスケットを作って、3 を🍇に、5 に🍌を置いてバスケットに入れる。その間に仲間が origin の main を更新していた。最新を受け取り、ぶつかった 3 は🍇に決めて、origin の main を完成させよう。',
+    setup: () => build({
+      commits: {
+        c0: { tree: 'apple banana kiwi - -', msg: '定番の盛り合わせ' },
+        c1: { parents: ['c0'], tree: 'apple banana cherry pineapple -', msg: '3 をさくらんぼ、4 にパイナップル（仲間）' },
+      },
+      branches: { main: 'c0' }, remote: { main: 'c1' }, tracking: { main: 'c0' },
+    }),
+    tasks: [
+      ['feature の 3 に🍇、5 に🍌を入れる', S => S.branches.feature && treeOf(S, S.branches.feature)[2] === 'grape' && treeOf(S, S.branches.feature)[4] === 'banana'],
+      ['仲間が 4 に置いた🍍を受け取る', S => treeOf(S, S.branches.main)[3] === 'pineapple'],
+      ['origin の main を完成させる', S => sameTree(treeOf(S, S.remote.main), t('apple banana grape pineapple banana'))],
+    ],
+    targets: [['origin/main', 'apple banana grape pineapple banana']],
+    learn: [['git branch', 'バスケットの一覧を見る']],
+    hints: ['git checkout -b feature → echo grape > 3 → echo banana > 5 → git add . → git commit -m "ぶどうとバナナ"', 'git checkout main → git pull', 'git merge feature → echo grape > 3 → git add 3 → git commit', 'git push'],
+  },
+];
+// ENGINE END
+
+// ---- 画面 ----
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// クリア記録は問題の中身から作った指紋で覚える。番号で覚えると、問題を足した時に記録がずれるため
+const STORE_KEY = 'git-fruits-progress';
+// 指紋で覚える前の、番号で覚えていた頃の記録。今のレベル構成で書かれたものだけ引き継ぐ
+const LEGACY_KEY = 'git-fruits-progress-v6';
+
+function fingerprint(L) {
+  const text = JSON.stringify({
+    title: L.title, story: L.story, setup: L.setup.toString(),
+    tasks: L.tasks.map(([label, check]) => [label, check.toString()]),
+    targets: L.targets, learn: L.learn, learnLabel: L.learnLabel || '',
+  });
+  // FNV-1a（32bit）。衝突を気にするほどの数の問題は無いので、短い文字列で足りる
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+const LEVEL_IDS = LEVELS.map(fingerprint);
+
+let S, lv = 0, done = [], cleared = false, hintStep = 0;
+// 作業台とステージ台は、各レベルで git status を打つまで暗くしておく
+let unlocked = false;
+// ログとツリーの欄も、各レベルで git log を打つまで閉じておく
+let logOpen = false;
+let shownCommits = new Set();
+let prev = {};
+let progress = loadProgress();
+
+function loadProgress() {
+  // プライベートウィンドウ等で localStorage が使えない時は進捗を持たずに遊べるようにする
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (saved && Array.isArray(saved.ids)) return new Set(saved.ids);
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY));
+    if (legacy && Array.isArray(legacy.cleared)) return new Set(legacy.cleared.map(i => LEVEL_IDS[i]).filter(Boolean));
+  } catch { /* 読めない時は記録なしで始める */ }
+  return new Set();
+}
+function saveProgress() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ ids: [...progress] })); } catch { /* 保存できなくても進行は止めない */ }
+}
+const isCleared = i => progress.has(LEVEL_IDS[i]);
+
+function fruitHTML(v) {
+  if (v === null) return '';
+  if (isConflict(v)) {
+    return `<span class="pair"><span class="fruit half">${v.ours ? EMOJI[v.ours] : '∅'}</span><small>|</small><span class="fruit half">${v.theirs ? EMOJI[v.theirs] : '∅'}</span></span>`;
+  }
+  return `<span class="fruit">${EMOJI[v]}</span>`;
+}
+
+// 前回描画から変わったマスだけに一瞬光る演出を付ける
+function mark(key, value) {
+  const s = JSON.stringify(value);
+  const changed = key in prev && prev[key] !== s;
+  prev[key] = s;
+  return changed ? ' changed' : '';
+}
+
+function basketHTML(key, name, tree, opts = {}) {
+  const slots = tree.map((v, i) => `<div class="slot${mark(`${key}:${i}`, v)}" data-key="${esc(key)}:${i}">${fruitHTML(v)}<i>${i + 1}</i></div>`).join('');
+  const tags = (opts.tags || []).map(([txt, cls]) => `<span class="tag ${cls || ''}">${esc(txt)}</span>`).join('');
+  const basketAttr = /^[lr]:/.test(key) ? ` data-basket="${esc(key)}"` : '';
+  return `<div class="basket${opts.head ? ' head' : ''}"${basketAttr}>
+    <div class="weave">${slots}</div>
+    <div class="bname">${esc(name)}${tags}</div>
+  </div>`;
+}
+
+const sortBranches = names => names.sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : a.localeCompare(b)));
+
+function deskSlots(key, arr, stateOf) {
+  return arr.map((v, i) => {
+    const [st, label] = stateOf(v, i);
+    return `<div class="slot ${st}${mark(`${key}:${i}`, v)}" data-key="${key}:${i}">${label ? `<span class="state">${label}</span>` : ''}${fruitHTML(v)}<i>${i + 1}</i></div>`;
+  }).join('');
+}
+
+function renderBoard() {
+  const remote = sortBranches(Object.keys(S.remote)).map(b =>
+    basketHTML(`r:${b}`, `origin/${b}`, treeOf(S, S.remote[b]))).join('');
+  $('remote').innerHTML = `
+    <h2>☁️ リモート <small>origin・みんなのお店</small></h2>
+    <div class="baskets">${remote}</div>
+    <div class="remote-foot">⬆ git push で届ける　⬇ git pull で受け取る</div>`;
+
+  const local = sortBranches(Object.keys(S.branches)).map(b => {
+    const tags = [];
+    if (b === S.head) tags.push(['いま持ってる']);
+    if (S.tracking[b]) {
+      const [ahead, behind] = aheadBehind(S, S.branches[b], S.tracking[b]);
+      if (ahead) tags.push([`↑${ahead}`, 'sync']);
+      if (behind) tags.push([`↓${behind}`, 'sync']);
+    }
+    return basketHTML(`l:${b}`, b, treeOf(S, S.branches[b]), { head: b === S.head, tags });
+  }).join('');
+  $('local').innerHTML = `
+    <h2>🧺 ローカルのバスケット <small>ブランチ・最大${MAX_BASKETS}つ${S.merging ? '　<b style="color:var(--conflict)">マージ中！</b>' : ''}</small></h2>
+    <div class="baskets">${local}</div>`;
+
+  const ht = headTree(S);
+  const work = deskSlots('w', S.work, (v, i) =>
+    isConflict(v) ? ['conflict', 'ぶつかり'] : v !== S.index[i] || isConflict(S.index[i]) ? ['modified', '変更'] : ['', '']);
+  const stage = deskSlots('i', S.index, (v, i) =>
+    isConflict(v) ? ['conflict', 'ぶつかり'] : v !== ht[i] ? ['staged', 'のせた'] : ['', '']);
+  $('desk').innerHTML = `
+    <div class="desk">
+      <div><h2>✋ 作業台 <small>echo / rm</small></h2><div class="table">${work}</div></div>
+      <div class="flow"><b>➜</b>git add</div>
+      <div><h2>📦 ステージ台 <small>次のコミットに入る</small></h2><div class="table">${stage}</div></div>
+    </div>
+    ${unlocked ? '' : '<div class="lock-cover">🔒 暗くて見えない… <b>git status</b> でのぞこう</div>'}
+    <div class="desk-owner" id="deskOwner">🧺 <b>${esc(S.head)}</b> の作業台</div>`;
+  $('desk').classList.toggle('locked', !unlocked);
+}
+
+// いま持っているバスケットの下から作業台の札まで、光る線でつなぐ
+function updateHeadLink() {
+  const basket = basketEl(`l:${S.head}`), desk = $('desk'), owner = $('deskOwner');
+  if (!basket || !owner) return;
+  const b = basket.getBoundingClientRect(), d = desk.getBoundingClientRect();
+  const x = b.left + b.width / 2;
+  // 札は作業台の上辺にかけ、線の真下に来るよう横位置を合わせる
+  owner.style.left = `${Math.min(Math.max(x - d.left, 80), d.width - 80)}px`;
+  const link = $('headLink');
+  const top = b.bottom - 4 + window.scrollY;
+  link.style.left = `${x - 3 + window.scrollX}px`;
+  link.style.top = `${top}px`;
+  link.style.height = `${Math.max(0, d.top - 10 - (b.bottom - 4))}px`;
+}
+window.addEventListener('resize', () => updateHeadLink());
+
+// git status で作業台とステージ台を明るくする
+function unlock() {
+  unlocked = true;
+  render();
+  if (reducedMotion) return;
+  $('desk').animate([{ filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 600, easing: 'ease-out' });
+  $('desk').querySelectorAll('.table .slot').forEach((el, n) => {
+    el.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1 }, { transform: 'scale(1)' }],
+      { duration: 420, delay: n * 40, easing: 'ease-out', fill: 'backwards' });
+    const [x, y] = centerOf(el.getBoundingClientRect());
+    starBurst(x, y);
+  });
+}
+
+function renderLevel() {
+  const L = LEVELS[lv];
+  $('dots').innerHTML = LEVELS.map((_, i) =>
+    `<i class="${isCleared(i) ? 'cleared' : ''} ${i === lv ? 'now' : ''}" data-lv="${i}" title="Lv.${i + 1} ${esc(LEVELS[i].title)}"></i>`).join('');
+  $('prevBtn').disabled = lv === 0;
+  $('nextBtn').disabled = lv + 1 >= LEVELS.length;
+  const tasks = L.tasks.map(([label], i) => `<li class="${done[i] ? 'done' : ''}">${esc(label)}</li>`).join('');
+  const learn = L.learn.map(([c, d]) => `<span class="chip"><b>${esc(c)}</b>${esc(d)}</span>`).join('');
+  const targets = L.targets.map(([name, tree]) => basketHTML(`target:${name}`, name, t(tree))).join('');
+  $('quest').innerHTML = `
+    <div class="sign-plate">おだい</div>
+    <h2><span class="lvnum">Lv.${lv + 1}</span>${esc(L.title)}<button type="button" class="reset-btn" id="resetBtn">↺ やり直す</button></h2>
+    <div>
+      <p class="story">${esc(L.story)}</p>
+      <ul class="tasks">${tasks}</ul>
+      <div class="learn"><div class="learn-label">${esc(L.learnLabel || '💡 このレベルで使うコマンド')}</div>${learn}</div>
+    </div>
+    ${targets ? `<div class="goal"><div class="label">🎯 完成イメージ</div><div class="baskets">${targets}</div></div>` : ''}
+    ${cleared ? `<div class="clear-badge">🎉 クリア！${lv + 1 < LEVELS.length ? '<button type="button" class="quest-next" id="questNext">次へ ▶</button>' : ' 全クリア'}</div>` : ''}`;
+  $('ps').textContent = `${S.head}${S.merging ? ' マージ中' : ''} ▶`;
+}
+
+function render() { renderBoard(); renderLog(); renderLevel(); updateHeadLink(); }
+
+const LANE_COLORS = ['#ff9f43', '#4fc3f7', '#ff7aa2', '#7ee2a8', '#8e5cff'];
+const LOG_ROW = 44, LANE_W = 16;
+
+// 手元の git が知っている記録（ローカルのバスケットと origin/○○ から辿れるもの）を、新しい順に並べて枝の列を割り当てる
+function logModel() {
+  const ids = new Set();
+  [...Object.values(S.branches), ...Object.values(S.tracking)].forEach(tip => ancestors(S, tip).forEach(c => ids.add(c)));
+  const list = [...ids].map(id => S.commits[id]).sort((a, b) => b.t - a.t);
+  const lanes = [], pos = {};
+  list.forEach((c, row) => {
+    let lane = lanes.indexOf(c.id);
+    if (lane < 0) { lane = lanes.indexOf(null); if (lane < 0) { lane = lanes.length; lanes.push(null); } }
+    // 合流してきた他の枝は、ここで終わる
+    for (let j = 0; j < lanes.length; j++) if (j !== lane && lanes[j] === c.id) lanes[j] = null;
+    pos[c.id] = { lane, row };
+    lanes[lane] = c.parents[0] || null;
+    for (const p of c.parents.slice(1)) {
+      if (lanes.includes(p)) continue;
+      const free = lanes.indexOf(null);
+      if (free < 0) lanes.push(p); else lanes[free] = p;
+    }
+  });
+  const width = Math.max(1, ...Object.values(pos).map(p => p.lane + 1)) * LANE_W + 8;
+  return { list, pos, width };
+}
+
+function renderLog() {
+  const card = $('logcard');
+  const { list, pos, width } = logModel();
+  const refs = {};
+  const addRef = (id, html) => { (refs[id] = refs[id] || []).push(html); };
+  Object.entries(S.branches).forEach(([b, id]) => addRef(id, `<span class="ref ${b === S.head ? 'head' : 'local'}">${b === S.head ? '🧺 ' : ''}${esc(b)}</span>`));
+  Object.entries(S.tracking).forEach(([b, id]) => addRef(id, `<span class="ref origin">origin/${esc(b)}</span>`));
+  const cx = l => 8 + l * LANE_W, cy = r => r * LOG_ROW + LOG_ROW / 2;
+  let edges = '', dots = '';
+  for (const c of list) {
+    const a = pos[c.id];
+    for (const pid of c.parents) {
+      const b = pos[pid];
+      if (!b) continue;
+      const color = LANE_COLORS[(a.lane === b.lane ? a.lane : Math.max(a.lane, b.lane)) % LANE_COLORS.length];
+      const [x1, y1, x2, y2] = [cx(a.lane), cy(a.row), cx(b.lane), cy(b.row)];
+      const d = x1 === x2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1},${y1 + LOG_ROW * 0.8} ${x2},${y1 + LOG_ROW * 0.2} ${x2},${Math.min(y2, y1 + LOG_ROW)} L${x2},${y2}`;
+      edges += `<path d="${d}" stroke="${color}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    }
+    const color = LANE_COLORS[a.lane % LANE_COLORS.length];
+    dots += `<circle cx="${cx(a.lane)}" cy="${cy(a.row)}" r="6" fill="${color}" stroke="#0e1330" stroke-width="2"/>`;
+  }
+  const rows = list.map(c => `<div class="commit-row${shownCommits.has(c.id) || !logOpen ? '' : ' fresh'}" data-commit="${c.id}">
+      <div class="top"><span class="cid">${c.id.slice(0, 4)}</span>${(refs[c.id] || []).join('')}<span class="msg">${esc(c.msg)}</span></div>
+      <div class="mini">${c.tree.map(v => v === null ? '・' : EMOJI[v]).join(' ')}</div>
+    </div>`).join('');
+  card.innerHTML = `
+    <h2>📜 ログとツリー <small>新しい記録が上</small></h2>
+    <div class="graph" style="padding-left:${width}px">
+      <svg width="${width}" height="${list.length * LOG_ROW}">${edges}${dots}</svg>
+      ${rows}
+    </div>
+    ${logOpen ? '' : '<div class="log-lock">🔒 <b>git log</b> で歴史がひらく</div>'}`;
+  card.classList.toggle('locked', !logOpen);
+  if (logOpen) {
+    card.querySelectorAll('.commit-row.fresh').forEach(el => {
+      if (!reducedMotion) el.animate([{ opacity: 0, transform: 'translateX(-20px)', filter: 'brightness(2)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 500, easing: 'ease-out' });
+    });
+    list.forEach(c => shownCommits.add(c.id));
+  }
+}
+
+// git log で歴史の欄を開く。行が上から順に広がる
+function openLog() {
+  logOpen = true;
+  render();
+  if (reducedMotion) return;
+  const card = $('logcard');
+  card.animate([{ filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }], { duration: 600, easing: 'ease-out' });
+  card.querySelectorAll('.commit-row').forEach((el, n) => {
+    el.animate([{ opacity: 0, transform: 'translateY(-10px) scaleY(.4)' }, { opacity: 1, transform: 'none' }],
+      { duration: 380, delay: n * 70, easing: 'ease-out', fill: 'backwards' });
+  });
+  card.querySelectorAll('.graph svg').forEach(svg => {
+    svg.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 300 + card.querySelectorAll('.commit-row').length * 70, easing: 'ease-out' });
+  });
+}
+
+function goLevel(n) {
+  startLevel(n);
+  $('out').scrollTop = $('out').scrollHeight;
+}
+$('prevBtn').addEventListener('click', () => goLevel(lv - 1));
+$('nextBtn').addEventListener('click', () => goLevel(lv + 1));
+// 丸は毎回描き直すので、クリックは親で受ける
+$('dots').addEventListener('click', e => {
+  if (e.target.dataset.lv !== undefined) goLevel(Number(e.target.dataset.lv));
+});
+
+// カードは毎回描き直すので、ボタンのクリックは親で受ける
+$('quest').addEventListener('click', e => {
+  if (e.target.id === 'questNext') { goLevel(lv + 1); return; }
+  if (e.target.id !== 'resetBtn') return;
+  print('↺ やり直し', 'dim');
+  startLevel(lv);
+  $('out').scrollTop = $('out').scrollHeight;
+});
+
+function print(text, cls = 'out') {
+  const div = document.createElement('div');
+  div.className = `line ${cls}`;
+  div.textContent = text;
+  $('out').appendChild(div);
+}
+
+function startLevel(n) {
+  $('celebrate').hidden = true;
+  lv = n;
+  S = LEVELS[lv].setup();
+  done = LEVELS[lv].tasks.map(() => false);
+  cleared = false;
+  hintStep = 0;
+  prev = {};
+  unlocked = false;
+  logOpen = false;
+  shownCommits = new Set();
+  print(`Lv.${lv + 1}「${LEVELS[lv].title}」スタート！ 困ったら hint`, 'info');
+  render();
+}
+
+function checkTasks() {
+  // 一度達成した課題は、後の操作で状態が変わっても達成のまま残す
+  LEVELS[lv].tasks.forEach(([label, check], i) => {
+    if (!done[i] && check(S)) { done[i] = true; print(`✓ ${label}`, 'ok'); }
+  });
+  if (!cleared && done.every(Boolean)) {
+    cleared = true;
+    if (!isCleared(lv)) { progress.add(LEVEL_IDS[lv]); saveProgress(); }
+    print(lv + 1 < LEVELS.length ? '🎉 クリア！ next で次のレベルへ' : '🎉 全レベルクリア！ levels で遊び直せる', 'info');
+    windup().then(celebrate);
+  }
+}
+
+// クリア直前の「ため」。看板が光りながらぐっと縮み、終わった所で CLEAR! を出す
+function windup() {
+  const quest = $('quest');
+  if (reducedMotion) return Promise.resolve();
+  return quest.animate([
+    { transform: 'scale(1)', filter: 'brightness(1)' },
+    { transform: 'scale(.95) rotate(-1deg)', filter: 'brightness(1.15)', offset: 0.35 },
+    { transform: 'scale(.93) rotate(1deg)', filter: 'brightness(1.3)', offset: 0.55 },
+    { transform: 'scale(.92) rotate(-1deg)', filter: 'brightness(1.45) drop-shadow(0 0 18px #ffd23f)', offset: 0.8 },
+    { transform: 'scale(1.06)', filter: 'brightness(1.6) drop-shadow(0 0 30px #ffd23f)' },
+  ], { duration: 800, easing: 'ease-in' }).finished;
+}
+
+const CONFETTI_COLORS = ['#ff5d5d', '#ff9f43', '#ffd23f', '#2fbf71', '#8e5cff', '#ff7aa2', '#4fc3f7'];
+
+// 1 か所から果物と紙吹雪を撒く。dir は打ち出す向き（度、0 が真上）、spread はその広がり
+function burst(x, y, count, dir, spread, power) {
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('span');
+    const isFruit = Math.random() < 0.45;
+    el.className = isFruit ? 'confetti' : 'confetti paper';
+    if (isFruit) {
+      el.textContent = FRUITS[Math.floor(Math.random() * FRUITS.length)][1];
+      el.style.fontSize = `${24 + Math.random() * 30}px`;
+    } else {
+      el.style.background = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+    }
+    document.body.appendChild(el);
+    const angle = (dir + (Math.random() - 0.5) * spread) * Math.PI / 180;
+    const v = power * (0.5 + Math.random() * 0.7);
+    const dx = Math.sin(angle) * v, dy = -Math.cos(angle) * v;
+    const spin = (Math.random() - 0.5) * 1440;
+    const anim = el.animate([
+      { transform: `translate(${x}px, ${y}px) rotate(0deg) scale(.4)`, opacity: 1 },
+      { transform: `translate(${x + dx}px, ${y + dy}px) rotate(${spin / 2}deg) scale(1)`, opacity: 1, offset: 0.35 },
+      { transform: `translate(${x + dx * 1.4}px, ${y + dy + window.innerHeight * 0.9}px) rotate(${spin}deg) scale(.9)`, opacity: 0 },
+    ], { duration: 2200 + Math.random() * 1600, easing: 'cubic-bezier(.12,.75,.4,1)' });
+    anim.onfinish = () => el.remove();
+  }
+}
+
+function celebrate() {
+  const last = lv + 1 >= LEVELS.length;
+  $('celSub').textContent = last ? `全 ${LEVELS.length} レベル制覇！` : `Lv.${lv + 1}「${LEVELS[lv].title}」`;
+  $('celNext').textContent = last ? 'もう一度 Lv.1 から ▶' : `Lv.${lv + 2} へ進む ▶`;
+  $('celebrate').hidden = false;
+  const app = document.querySelector('.app');
+  app.classList.add('shake');
+  app.addEventListener('animationend', () => app.classList.remove('shake'), { once: true });
+  const w = window.innerWidth, h = window.innerHeight;
+  burst(w / 2, h / 2, 90, 0, 360, Math.min(w, h) * 0.55);
+  burst(0, h, 50, 35, 30, h * 0.95);
+  burst(w, h, 50, -35, 30, h * 0.95);
+  $('celNext').focus();
+}
+
+function closeCelebrate() {
+  $('celebrate').hidden = true;
+  $('cmd').focus();
+}
+
+$('celebrate').addEventListener('click', e => {
+  // 盤面クリックで入力欄へ移す document の処理に、ボタンのフォーカスを奪わせない
+  e.stopPropagation();
+  if (e.target.id === 'celNext') { closeCelebrate(); goLevel(lv + 1 >= LEVELS.length ? 0 : lv + 1); }
+  else if (e.target.id === 'celClose') closeCelebrate();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('celebrate').hidden) closeCelebrate();
+});
+
+const HELP = [
+  ['echo <果物> > <1-5>', '作業台に果物を置く（例: echo apple > 3）'],
+  ['rm <1-5>', '作業台から果物を取る'],
+  ['fruits', '使える果物の一覧'],
+  ['git status', '今の様子を見る'],
+  ['git add <1-5> / .', 'ステージ台にのせる'],
+  ['git commit -m "msg"', 'ステージ台の中身をバスケットに入れる'],
+  ['git push / pull / fetch', 'origin とやりとりする'],
+  ['git branch [名前]', 'バスケット一覧 / 新しく作る（-d で削除）'],
+  ['git checkout <名前>', 'バスケットを持ち替える（-b で作って持ち替え）'],
+  ['git switch <名前>', 'checkout と同じ（-c で作って持ち替え）'],
+  ['git merge <名前>', '別のバスケットの中身を取り込む（--abort で取り消し）'],
+  ['git checkout --ours/--theirs <1-5>', 'ぶつかった時に選ぶ（--ours 今の側、--theirs 取り込む側。短く -2 / -3）'],
+  ['git restore [--staged] <1-5>', '作業台 / ステージ台を戻す'],
+  ['git log / git diff [--staged]', '履歴 / 差分を見る'],
+  ['hint / reset / clear', 'ヒント / やり直し / ログを消す'],
+  ['levels / level <番号> / prev / next', 'レベルを選ぶ'],
+];
+
+function runGameCommand(line) {
+  const [cmd, arg] = tokenize(line);
+  switch (cmd) {
+    case 'help':
+      HELP.forEach(([c, d]) => print(`${c}　…　${d}`));
+      return true;
+    case 'hint': {
+      const hints = LEVELS[lv].hints;
+      print(`💡 ヒント ${Math.min(hintStep + 1, hints.length)}/${hints.length}: ${hints[Math.min(hintStep, hints.length - 1)]}`, 'info');
+      hintStep = Math.min(hintStep + 1, hints.length - 1);
+      return true;
+    }
+    case 'reset': startLevel(lv); return true;
+    case 'prev':
+      if (lv === 0) print('これが最初のレベル', 'dim');
+      else startLevel(lv - 1);
+      return true;
+    case 'next':
+      if (lv + 1 >= LEVELS.length) print('これが最後のレベル。levels で一覧', 'dim');
+      else startLevel(lv + 1);
+      return true;
+    case 'level': {
+      const n = Number(arg) - 1;
+      if (!(n >= 0 && n < LEVELS.length)) print(`使い方: level <1-${LEVELS.length}>`, 'err');
+      else startLevel(n);
+      return true;
+    }
+    case 'levels':
+      LEVELS.forEach((L, i) => print(`${isCleared(i) ? '✓' : '・'} ${i + 1}. ${L.title}`, i === lv ? 'info' : 'out'));
+      return true;
+    case 'clear': $('out').innerHTML = ''; return true;
+  }
+  return false;
+}
+
+// ---- コマンドで起きたことのアニメーション ----
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 盤面の全マスの中身を、data-key と同じ形のキーで取る
+function slotValues() {
+  const m = new Map();
+  S.work.forEach((v, i) => m.set(`w:${i}`, v));
+  S.index.forEach((v, i) => m.set(`i:${i}`, v));
+  for (const [b, id] of Object.entries(S.branches)) treeOf(S, id).forEach((v, i) => m.set(`l:${b}:${i}`, v));
+  for (const [b, id] of Object.entries(S.remote)) treeOf(S, id).forEach((v, i) => m.set(`r:${b}:${i}`, v));
+  return m;
+}
+
+function capture() {
+  const rects = new Map();
+  document.querySelectorAll('[data-key]').forEach(el => rects.set(el.dataset.key, el.getBoundingClientRect()));
+  document.querySelectorAll('#palette button').forEach(el => rects.set(`palette:${el.dataset.name}`, el.getBoundingClientRect()));
+  // バスケットごとのコピー演出に使うため、描き直す前の見た目を複製して取っておく
+  const baskets = new Map();
+  document.querySelectorAll('[data-basket]').forEach(el => {
+    const node = el.cloneNode(true);
+    node.removeAttribute('data-basket');
+    node.querySelectorAll('[data-key]').forEach(e => e.removeAttribute('data-key'));
+    node.querySelectorAll('.fruit').forEach(f => { f.style.visibility = ''; });
+    baskets.set(el.dataset.basket, { rect: el.getBoundingClientRect(), node });
+  });
+  // 持ち替えた時のカードめくりに使うため、描き直す前の作業台を複製して取っておく
+  const deskEl = $('desk');
+  const desk = { rect: deskEl.getBoundingClientRect(), node: deskEl.cloneNode(true) };
+  desk.node.querySelectorAll('[data-key]').forEach(e => e.removeAttribute('data-key'));
+  desk.node.querySelector('#deskOwner')?.removeAttribute('id');
+  return { rects, values: slotValues(), baskets, desk };
+}
+
+function commandInfo(line, prevHead, prevBranches) {
+  const [cmd, sub, ...args] = tokenize(line);
+  const pos = args.filter(a => !a.startsWith('-'));
+  // コンフリクトでどちら側を選んだか（--ours / --theirs / -2 / -3）
+  const sideFlag = ['checkout', 'restore'].includes(sub) ? args.find(a => SIDE_FLAGS[a]) : null;
+  return { line, cmd, sub: cmd === 'git' ? sub : null, args, target: pos[0], prevHead, prevBranches, side: sideFlag ? SIDE_FLAGS[sideFlag] : null,
+    staged: args.includes('--staged'), all: args.includes('-a') || args.includes('-am') };
+}
+
+// 変わったマスに、どこから果物が来たかを決める
+function sourceFor(info, key, value) {
+  const parts = key.split(':');
+  const kind = parts[0], k = parts[parts.length - 1], branch = parts.slice(1, -1).join(':');
+  const { cmd, sub } = info;
+  if (kind === 'w') {
+    if (cmd === 'echo') return `palette:${value}`;
+    // ours は今持っているバスケットから、theirs は取り込もうとしている側のバスケットから
+    if (info.side === 'theirs') { const b = theirsBasket(); return b ? `${b}:${k}` : null; }
+    if (info.side === 'ours') return `l:${S.head}:${k}`;
+    if (sub === 'restore' && !info.staged) return `i:${k}`;
+    if (fromTheirs(info)) { const b = theirsBasket(); return b ? `${b}:${k}` : null; }
+    return `l:${S.head}:${k}`;
+  }
+  if (kind === 'i') {
+    if (sub === 'add' || (sub === 'commit' && info.all)) return `w:${k}`;
+    if (fromTheirs(info)) { const b = theirsBasket(); return b ? `${b}:${k}` : null; }
+    return `l:${S.head}:${k}`;
+  }
+  if (kind === 'l') {
+    if (sub === 'commit') return `i:${k}`;
+    if (sub === 'pull') return `r:${branch}:${k}`;
+    if (sub === 'merge' && info.target) {
+      return info.target.startsWith('origin/') ? `r:${info.target.slice(7)}:${k}` : `l:${info.target}:${k}`;
+    }
+    // origin から取ってきた新しいバスケットは、リモートから飛んでくる
+    if (['checkout', 'switch'].includes(sub) && !info.prevBranches.includes(branch) && S.remote[branch]
+      && !info.args.includes('-b') && !info.args.includes('-c')) return `r:${branch}:${k}`;
+    return `l:${info.prevHead}:${k}`;
+  }
+  if (kind === 'r') return `l:${branch}:${k}`;
+  return null;
+}
+
+// マージでぶつかった直後は、いま持っているバスケットはまだ変わっていない。
+// 作業台に入ってくる果物は取り込む側から来たものなので、そちらから飛ばす
+const fromTheirs = info => ['merge', 'pull'].includes(info.sub) && !!S.merging;
+
+// マージ中に取り込もうとしている側のバスケット。手元のバスケットに無ければ、リモートのバスケットを探す
+function theirsBasket() {
+  const id = S.merging && S.merging.theirs;
+  if (!id) return null;
+  const local = Object.keys(S.branches).find(b => b !== S.head && S.branches[b] === id);
+  if (local) return `l:${local}`;
+  const remote = Object.keys(S.remote).find(b => S.remote[b] === id);
+  return remote ? `r:${remote}` : null;
+}
+
+// バスケットから下りてくる動きは、バスケットに入る動きの後に回す
+function phaseOf(info, key) {
+  if (info.side) return 0;
+  return ['pull', 'merge', 'checkout', 'switch'].includes(info.sub) && /^[wi]:/.test(key) ? 1 : 0;
+}
+
+function centerOf(rect) { return [rect.left + rect.width / 2, rect.top + rect.height / 2]; }
+
+// 画面に浮かせる飾りの要素。left/top は 0 に固定し、位置は transform で動かす
+function floater(cls, html) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  return el;
+}
+
+function fly(fromRect, toEl, value, delay) {
+  const fruitEl = toEl.querySelector('.fruit');
+  const size = fruitEl ? parseFloat(getComputedStyle(fruitEl).fontSize) : 28;
+  const flyer = floater('flyer', `<span class="fruit" style="font-size:${size}px">${EMOJI[value]}</span>`);
+  const [x0, y0] = centerOf(fromRect), [x1, y1] = centerOf(toEl.getBoundingClientRect());
+  const h = size / 2;
+  const lift = Math.min(160, 40 + Math.hypot(x1 - x0, y1 - y0) * 0.25);
+  const tilt = x1 >= x0 ? 20 : -20;
+  const anim = flyer.animate([
+    { transform: `translate(${x0 - h}px, ${y0 - h}px) scale(1) rotate(0deg)` },
+    { transform: `translate(${(x0 + x1) / 2 - h}px, ${Math.min(y0, y1) - lift - h}px) scale(1.5) rotate(${tilt}deg)`, offset: 0.5 },
+    { transform: `translate(${x1 - h}px, ${y1 - h}px) scale(1) rotate(0deg)` },
+  ], { duration: 650, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+  return anim.finished.then(() => {
+    flyer.remove();
+    if (fruitEl) fruitEl.style.visibility = '';
+    toEl.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+  });
+}
+
+// 消える果物の身代わりを、元の位置にすぐ置いておく（キラキラが届くまで見えたままにするため）
+function ghostAt(rect, value) {
+  const size = Math.max(20, rect.height * 0.6);
+  const g = floater('flyer', `<span class="fruit" style="font-size:${size}px">${EMOJI[value]}</span>`);
+  const [x, y] = centerOf(rect);
+  g.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`;
+  g.dataset.x = x - size / 2;
+  g.dataset.y = y - size / 2;
+  return g;
+}
+
+function drop(ghost, delay) {
+  const x = Number(ghost.dataset.x), y = Number(ghost.dataset.y);
+  return ghost.animate([
+    { transform: `translate(${x}px, ${y}px) scale(1) rotate(0deg)`, opacity: 1 },
+    { transform: `translate(${x + 10}px, ${y - 24}px) scale(1.2) rotate(-20deg)`, opacity: 1, offset: 0.3 },
+    { transform: `translate(${x + 30}px, ${y + 90}px) scale(.6) rotate(70deg)`, opacity: 0 },
+  ], { duration: 600, delay, easing: 'ease-in', fill: 'backwards' }).finished.then(() => ghost.remove());
+}
+
+function shake(el) {
+  return el.animate([
+    { transform: 'translateX(0)' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' },
+    { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' },
+  ], { duration: 420 }).finished;
+}
+
+const SPARK_COLORS = ['#ffd23f', '#ff7aa2', '#8e5cff', '#4fc3f7', '#7ee2a8'];
+
+// 当たった場所に虹色の星を散らす。終わりを待つ必要はないので投げっぱなし
+function starBurst(x, y) {
+  for (let i = 0; i < 14; i++) {
+    const s = floater('star', '✦');
+    s.style.color = SPARK_COLORS[i % SPARK_COLORS.length];
+    const a = (i / 14) * Math.PI * 2, d = 34 + Math.random() * 30;
+    s.animate([
+      { transform: `translate(${x - 10}px, ${y - 12}px) scale(.4)`, opacity: 1 },
+      { transform: `translate(${x - 10 + Math.cos(a) * d}px, ${y - 12 + Math.sin(a) * d}px) scale(1.2) rotate(120deg)`, opacity: 0 },
+    ], { duration: 560, easing: 'cubic-bezier(.2,.8,.4,1)' }).finished.then(() => s.remove());
+  }
+}
+
+// キラキラの玉を、尾を引かせながら (x0,y0) から (x1,y1) へ飛ばす
+function spark(x0, y0, x1, y1, delay) {
+  const lift = Math.min(140, 30 + Math.hypot(x1 - x0, y1 - y0) * 0.2);
+  const path = [
+    { x: x0, y: y0 },
+    { x: (x0 + x1) / 2, y: Math.min(y0, y1) - lift, offset: 0.5 },
+    { x: x1, y: y1 },
+  ];
+  let head;
+  for (let i = 5; i >= 0; i--) {
+    const el = floater(i === 0 ? 'spark' : 'spark tail', '');
+    if (i > 0) el.style.color = SPARK_COLORS[i % SPARK_COLORS.length];
+    const r = i === 0 ? 12 : 7;
+    const anim = el.animate(path.map(p => ({
+      transform: `translate(${p.x - r}px, ${p.y - r}px) scale(${1 - i * 0.12})`,
+      opacity: i === 0 ? 1 : 0.8 - i * 0.12,
+      ...(p.offset ? { offset: p.offset } : {}),
+    })), { duration: 480, delay: delay + i * 32, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'backwards' });
+    const done = anim.finished.then(() => el.remove());
+    if (i === 0) head = done;
+  }
+  return head.then(() => starBurst(x1, y1));
+}
+
+// 失敗した時は、玉が少し浮いてからしぼんで落ちる
+function fizzle(x, y, delay) {
+  const el = floater('spark', '');
+  return el.animate([
+    { transform: `translate(${x - 8}px, ${y - 8}px) scale(1)`, opacity: 1, filter: 'grayscale(0)' },
+    { transform: `translate(${x - 8}px, ${y - 40}px) scale(1)`, opacity: 1, filter: 'grayscale(0)', offset: 0.35 },
+    { transform: `translate(${x + 6}px, ${y + 30}px) scale(.3)`, opacity: 0, filter: 'grayscale(1)' },
+  ], { duration: 600, delay, easing: 'ease-in', fill: 'backwards' }).finished.then(() => el.remove());
+}
+
+// 入力したコマンドの文字がキラキラの玉に変わり、作用する場所へ飛んでいく
+function castSpell(line, targets, failed) {
+  const input = $('cmd').getBoundingClientRect();
+  const text = floater('spell', esc(line));
+  const tw = text.offsetWidth, th = text.offsetHeight;
+  const x = input.left, y = input.top + input.height / 2 - th / 2;
+  text.animate([
+    { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1, filter: 'brightness(1)' },
+    { transform: `translate(${x}px, ${y - 14}px) scale(1.15)`, opacity: 1, filter: 'brightness(1.6)', offset: 0.55 },
+    { transform: `translate(${x}px, ${y - 18}px) scale(.15)`, opacity: 0, filter: 'brightness(2)' },
+  ], { duration: 340, easing: 'ease-in' }).finished.then(() => text.remove());
+  const cx = x + tw / 2, cy = y - 18 + th / 2;
+  if (failed) return fizzle(cx, cy, 260);
+  return Promise.all(targets.slice(0, 8).map((r, n) => spark(cx, cy, ...centerOf(r), 260 + n * 60)));
+}
+
+// 盤面が何も変わらないコマンドで、玉を飛ばす先
+function lookTargets(info) {
+  if (['status', 'diff', 'add', 'restore'].includes(info.sub)) return [$('desk').getBoundingClientRect()];
+  if (info.sub === 'log') return [$('logcard').getBoundingClientRect()];
+  if (['branch', 'commit', 'merge', 'checkout', 'switch'].includes(info.sub)) return [$('local').getBoundingClientRect()];
+  if (['push', 'pull', 'fetch'].includes(info.sub)) return [$('remote').getBoundingClientRect()];
+  return [$('desk').getBoundingClientRect()];
+}
+
+// 盤面の描き直しはキラキラが届いてから行う。先に描き直すと、マスの色や札が届く前に変わって見えるため
+function animateChanges(before, info, failed) {
+  if (reducedMotion) { render(); return Promise.resolve(); }
+  const after = slotValues();
+  const changed = [...after.keys()].filter(k => JSON.stringify(before.values.get(k)) !== JSON.stringify(after.get(k)));
+  // 持ち替えで作業台の中身が入れ替わる時は、果物を飛ばさずカードめくりで見せる
+  const switched = !failed && ['checkout', 'switch'].includes(info.sub) && S.head !== info.prevHead;
+  const pushed = info.sub === 'push' && !failed
+    ? [...new Set(changed.filter(k => k.startsWith('r:')).map(k => k.split(':').slice(1, -1).join(':')))] : [];
+  const mergeSrc = failed ? null : mergeSource(info, changed);
+  const copies = failed || mergeSrc ? [] : copyPairs(info, before);
+  return castSpell(info.line, spellTargets(before, info, after, changed, { switched, pushed, copies, mergeSrc }), failed).then(() => {
+    // めくる前の作業台は、描き直しの直前に上へかぶせておく
+    const flip = switched ? coverDesk(before.desk) : null;
+    render();
+    const plan = buildPlan(before, info, after, changed, switched);
+    if (pushed.length) return pushShow(before, plan, pushed);
+    if (mergeSrc) return mergeShow(before, plan, mergeSrc, !!S.merging);
+    let rest = plan;
+    const copyJobs = [];
+    for (const c of copies) {
+      const destEl = basketEl(c.to);
+      if (!destEl) continue;
+      rest = rest.filter(p => !(p.key.startsWith(c.to + ':') && (p.type === 'fly' || p.type === 'pop')));
+      destEl.querySelectorAll('.fruit').forEach(f => { f.style.visibility = 'hidden'; });
+      copyJobs.push({ run: () => basketCopy(c.src, destEl, {}) });
+    }
+    return Promise.all([
+      ...[...copyJobs, ...rest].map(p => p.run()),
+      ...(flip ? [flipDesk(flip, copyJobs.length ? 820 : 0)] : []),
+    ]);
+  });
+}
+
+// キラキラを飛ばす先。描き直す前の盤面の位置で決める
+function spellTargets(before, info, after, changed, { switched, pushed, copies, mergeSrc }) {
+  if (pushed.length) return [before.baskets.get(`l:${pushed[0]}`)?.rect].filter(Boolean);
+  if (mergeSrc && before.baskets.has(mergeSrc)) return [before.baskets.get(mergeSrc).rect];
+  const targets = copies.map(c => c.src.rect);
+  if (switched && before.baskets.has(`l:${S.head}`)) targets.push(before.baskets.get(`l:${S.head}`).rect);
+  for (const key of changed) {
+    if (/^[wi]:/.test(key) && (!unlocked || switched)) continue;
+    if (copies.some(c => key.startsWith(c.to + ':'))) continue;
+    const value = after.get(key);
+    const src = value !== null && !isConflict(value) ? sourceFor(info, key, value) : null;
+    const rect = (src && before.rects.get(src)) || before.rects.get(key);
+    if (rect) targets.push(rect);
+  }
+  return targets.length ? targets : lookTargets(info);
+}
+
+// 描き直した後の盤面で、マスごとの動きを組み立てる
+function buildPlan(before, info, after, changed, switched) {
+  const plan = [];
+  const count = [0, 0];
+  for (const key of changed) {
+    const old = before.values.get(key), value = after.get(key);
+    const el = slotEl(key);
+    if (!el) continue;
+    if (!unlocked && /^[wi]:/.test(key)) continue;
+    if (switched && /^[wi]:/.test(key)) continue;
+    const phase = phaseOf(info, key);
+    const delay = phase * 650 + count[phase]++ * 70;
+    const fruitEl = el.querySelector('.fruit, .pair');
+    if (isConflict(value)) {
+      plan.push({ key, type: 'shake', run: () => el.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, delay }).finished.then(() => shake(el)) });
+      continue;
+    }
+    if (value === null) {
+      if (old && !isConflict(old) && before.rects.has(key)) {
+        const ghost = ghostAt(before.rects.get(key), old);
+        plan.push({ key, type: 'drop', run: () => drop(ghost, delay) });
+      }
+      continue;
+    }
+    // 着くまでは、新しい中身を見せない
+    if (fruitEl) fruitEl.style.visibility = 'hidden';
+    const src = sourceFor(info, key, value);
+    const srcRect = src && before.rects.get(src);
+    if (srcRect) {
+      plan.push({ key, type: 'fly', run: () => fly(srcRect, el, value, delay) });
+    } else {
+      // 来た元が画面に無かった時（新しいバスケット等）は、その場で弾ませるだけ
+      plan.push({ key, type: 'pop', run: () => {
+        if (fruitEl) fruitEl.style.visibility = '';
+        return el.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 400, delay, fill: 'backwards' }).finished;
+      } });
+    }
+  }
+  return plan;
+}
+
+const slotEl = key => document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+
+// git merge でいま持っているバスケットが変わった時（ぶつかった時も含む）と、pull で合流した時に、取り込んだ側のバスケットを返す。
+// ただ受け取るだけの pull は「コピー」で見せるので含めない
+function mergeSource(info, changed) {
+  const headChanged = changed.some(k => k.startsWith(`l:${S.head}:`));
+  if (info.sub === 'merge' && info.target && info.target !== '--abort' && (headChanged || S.merging)) {
+    return info.target.startsWith('origin/') ? `r:${info.target.slice(7)}` : `l:${info.target}`;
+  }
+  const joined = S.merging || (headChanged && S.commits[S.branches[S.head]].parents.length === 2);
+  if (info.sub === 'pull' && joined) return `r:${S.head}`;
+  return null;
+}
+
+// マージの演出: 取り込む側のバスケットのコピーが飛んで重なり、溶け合って「MERGE!」。ぶつかったら続けて「CONFLICT!」
+function mergeShow(before, plan, srcKey, conflict) {
+  const src = before.baskets.get(srcKey), dest = basketEl(`l:${S.head}`);
+  const rest = plan.filter(p => !p.key.startsWith(`l:${S.head}:`));
+  if (!src || !dest) return Promise.all(plan.map(p => p.run()));
+  dest.querySelectorAll('.fruit').forEach(f => { f.style.visibility = 'hidden'; });
+  // 重なり終わるまでは、作業台をマージ前の姿で見せておく
+  const cover = coverDesk(before.desk);
+  return overlap(src, dest).then(() => {
+    dest.querySelectorAll('.fruit').forEach(f => { f.style.visibility = ''; });
+    cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out' }).finished.then(() => cover.remove());
+    const word = shout(dest.getBoundingClientRect(), 'MERGE!', 'mergeword');
+    if (!conflict) return Promise.all([word, ...rest.map(p => p.run())]);
+    return word.then(() => Promise.all([conflictBlast(), ...rest.map(p => p.run())]));
+  });
+}
+
+function overlap(src, destEl) {
+  const wrap = floater('basket-ghost', '<span class="copy-badge merge-badge">🔀 マージ</span>');
+  wrap.prepend(src.node.cloneNode(true));
+  wrap.style.width = `${src.rect.width}px`;
+  const to = destEl.getBoundingClientRect();
+  const sx = to.width / src.rect.width;
+  const x0 = src.rect.left, y0 = src.rect.top, x1 = to.left, y1 = to.top;
+  const midX = (x0 + x1) / 2, midY = Math.min(y0, y1) - 80;
+  const fly = wrap.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(1)`, opacity: 0.4 },
+    { transform: `translate(${x0 + 8}px, ${y0 - 14}px) scale(1.06)`, opacity: 1, offset: 0.2 },
+    { transform: `translate(${midX}px, ${midY}px) scale(${(1 + sx) / 2 * 1.1}) rotate(-4deg)`, opacity: 1, offset: 0.6 },
+    { transform: `translate(${x1}px, ${y1 - 10}px) scale(${sx})`, opacity: 1 },
+  ], { duration: 720, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' });
+  return fly.finished.then(() => {
+    // 重なったまま 2 つで揺れてから、上のコピーが下へ溶け込む
+    destEl.animate([
+      { transform: 'rotate(0)' }, { transform: 'rotate(-5deg) scale(1.08)' }, { transform: 'rotate(5deg) scale(1.08)' },
+      { transform: 'rotate(-3deg) scale(1.04)' }, { transform: 'rotate(0) scale(1)' },
+    ], { duration: 520, easing: 'ease-in-out' });
+    return wrap.animate([
+      { transform: `translate(${x1}px, ${y1 - 10}px) scale(${sx}) rotate(0)`, opacity: 1, filter: 'brightness(1)' },
+      { transform: `translate(${x1}px, ${y1 - 6}px) scale(${sx * 1.05}) rotate(5deg)`, opacity: 1, filter: 'brightness(1.6)', offset: 0.4 },
+      { transform: `translate(${x1}px, ${y1}px) scale(${sx * 0.96}) rotate(0)`, opacity: 0, filter: 'brightness(2.4)' },
+    ], { duration: 520, easing: 'ease-in', fill: 'forwards' }).finished;
+  }).then(() => {
+    wrap.remove();
+    const [x, y] = centerOf(destEl.getBoundingClientRect());
+    starBurst(x, y);
+    destEl.animate([{ filter: 'brightness(2)' }, { filter: 'brightness(1)' }], { duration: 500, easing: 'ease-out' });
+  });
+}
+
+// 大きな文字を、指定した場所の真ん中に弾けるように出す
+function shout(rect, text, cls) {
+  const [x, y] = centerOf(rect);
+  const word = floater(cls, text);
+  const ww = word.offsetWidth, wh = word.offsetHeight;
+  return word.animate([
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2}px) scale(.2) rotate(-10deg)`, opacity: 0 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 8}px) scale(1.25) rotate(4deg)`, opacity: 1, offset: 0.3 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 14}px) scale(1) rotate(-2deg)`, opacity: 1, offset: 0.75 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 40}px) scale(1.05)`, opacity: 0 },
+  ], { duration: 1000, easing: 'ease-out' }).finished.then(() => word.remove());
+}
+
+// コンフリクトの演出: 画面が赤く光り、作業台の周りに稲妻が走って「CONFLICT!」
+function conflictBlast() {
+  const desk = $('desk');
+  const rect = desk.getBoundingClientRect();
+  const flash = floater('redflash', '');
+  flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.3, offset: 0.35 }, { opacity: 0.8, offset: 0.5 }, { opacity: 0 }],
+    { duration: 1100, easing: 'ease-out' }).finished.then(() => flash.remove());
+  desk.animate([
+    { transform: 'translateX(0)', boxShadow: '0 0 0 3px #ff5d5d, 0 0 40px rgba(255,60,90,.9)' },
+    { transform: 'translateX(-10px) rotate(-.6deg)' }, { transform: 'translateX(10px) rotate(.6deg)' },
+    { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' },
+    { transform: 'translateX(0)', boxShadow: '0 0 0 1px var(--head), 0 0 20px rgba(255,159,67,.28)' },
+  ], { duration: 700, easing: 'ease-out' });
+  for (let i = 0; i < 8; i++) {
+    const bolt = floater('bolt', '⚡');
+    const x = rect.left + (i + 0.5) / 8 * rect.width + (Math.random() - 0.5) * 30;
+    const y = i % 2 ? rect.bottom - 10 : rect.top - 30;
+    bolt.animate([
+      { transform: `translate(${x}px, ${y}px) scale(.3) rotate(${(Math.random() - 0.5) * 40}deg)`, opacity: 0 },
+      { transform: `translate(${x}px, ${y}px) scale(1.4)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 0.2, offset: 0.4 },
+      { transform: `translate(${x}px, ${y}px) scale(1.2)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${x}px, ${y + 10}px) scale(.8)`, opacity: 0 },
+    ], { duration: 900, delay: i * 50, easing: 'steps(6, end)', fill: 'backwards' }).finished.then(() => bolt.remove());
+  }
+  const app = document.querySelector('.app');
+  app.classList.remove('shake');
+  void app.offsetWidth;
+  app.classList.add('shake');
+  app.addEventListener('animationend', () => app.classList.remove('shake'), { once: true });
+  const [x, y] = centerOf(rect);
+  const word = floater('conflictword', 'CONFLICT!');
+  const ww = word.offsetWidth, wh = word.offsetHeight;
+  return word.animate([
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2}px) scale(2.2) rotate(-8deg)`, opacity: 0 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2}px) scale(1) rotate(-4deg)`, opacity: 1, offset: 0.15 },
+    { transform: `translate(${x - ww / 2 - 8}px, ${y - wh / 2}px) scale(1.05) rotate(-2deg)`, opacity: 1, offset: 0.25 },
+    { transform: `translate(${x - ww / 2 + 8}px, ${y - wh / 2}px) scale(1.05) rotate(-6deg)`, opacity: 1, offset: 0.35 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2}px) scale(1) rotate(-4deg)`, opacity: 1, offset: 0.8 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 + 20}px) scale(.9) rotate(-4deg)`, opacity: 0 },
+  ], { duration: 1500, easing: 'ease-out' }).finished.then(() => word.remove());
+}
+const basketEl = key => document.querySelector(`[data-basket="${CSS.escape(key)}"]`);
+
+function coverDesk(snapshot) {
+  // 複製は id="desk" のまま置き、作業台用の見た目（暗いマス等）をそのまま効かせる。
+  // 本物は文書の前の方にあるので、getElementById は本物を返し続ける
+  const g = snapshot.node;
+  g.classList.add('desk-ghost');
+  Object.assign(g.style, {
+    position: 'fixed', left: `${snapshot.rect.left}px`, top: `${snapshot.rect.top}px`,
+    width: `${snapshot.rect.width}px`, height: `${snapshot.rect.height}px`, margin: '0', zIndex: '42',
+  });
+  document.body.appendChild(g);
+  return g;
+}
+
+// 前の作業台が奥へ倒れ、新しいバスケットの作業台が手前に起き上がる
+function flipDesk(ghost, delay) {
+  const desk = $('desk');
+  const out = ghost.animate([
+    { transform: 'perspective(900px) rotateX(0deg)', opacity: 1 },
+    { transform: 'perspective(900px) rotateX(90deg)', opacity: 0.4 },
+  ], { duration: 300, delay, easing: 'ease-in', fill: 'both' });
+  const inn = desk.animate([
+    { transform: 'perspective(900px) rotateX(-90deg)', opacity: 0.4 },
+    { transform: 'perspective(900px) rotateX(8deg)', opacity: 1, offset: 0.7 },
+    { transform: 'perspective(900px) rotateX(0deg)', opacity: 1 },
+  ], { duration: 420, delay: delay + 300, easing: 'ease-out', fill: 'backwards' });
+  return Promise.all([out.finished.then(() => ghost.remove()), inn.finished]);
+}
+
+
+// バスケットごと複製される組を求める
+function copyPairs(info, before) {
+  const pairs = [];
+  const add = (from, to) => { const src = before.baskets.get(from); if (src) pairs.push({ src, to }); };
+  const created = Object.keys(S.branches).filter(b => !info.prevBranches.includes(b));
+  for (const b of created) {
+    const fromHere = info.sub === 'branch' || info.args.includes('-b') || info.args.includes('-c');
+    if (fromHere) add(`l:${info.prevHead}`, `l:${b}`);
+    else if (['checkout', 'switch'].includes(info.sub)) add(`r:${b}`, `l:${b}`);
+  }
+  if (info.sub === 'pull' && before.baskets.has(`l:${S.head}`)) {
+    const changed = [...Array(N).keys()].some(k => JSON.stringify(before.values.get(`l:${S.head}:${k}`)) !== JSON.stringify(treeOf(S, S.branches[S.head])[k]));
+    if (changed) add(`r:${S.head}`, `l:${S.head}`);
+  }
+  return pairs;
+}
+
+// バスケットのコピーが元から剥がれるように浮き、行き先へ飛んで重なる
+function basketCopy(src, destEl, { rocket = false, delay = 0 } = {}) {
+  const wrap = floater('basket-ghost', '<span class="copy-badge">📋 コピー</span>');
+  wrap.prepend(src.node.cloneNode(true));
+  wrap.style.width = `${src.rect.width}px`;
+  const to = destEl.getBoundingClientRect();
+  const sx = to.width / src.rect.width;
+  const x0 = src.rect.left, y0 = src.rect.top, x1 = to.left, y1 = to.top;
+  const lift = rocket ? 60 : Math.min(120, 40 + Math.hypot(x1 - x0, y1 - y0) * 0.2);
+  const midX = (x0 + x1) / 2, midY = Math.min(y0, y1) - lift;
+  const duration = rocket ? 620 : 820;
+  const easing = rocket ? 'cubic-bezier(.6,0,.4,1)' : 'cubic-bezier(.45,.05,.4,1)';
+  if (rocket) {
+    // 炎の尾は、バスケットの中心と同じ道筋を少し遅れて追いかける
+    const cx = src.rect.width / 2, cy = src.rect.height / 2;
+    for (let i = 5; i >= 1; i--) {
+      const f = floater('flame', '');
+      f.animate([
+        { transform: `translate(${x0 + cx - 9}px, ${y0 + cy - 9}px) scale(${2 - i * 0.25})`, opacity: 0 },
+        { transform: `translate(${x0 + cx - 9}px, ${y0 + cy - 9}px) scale(${2 - i * 0.25})`, opacity: 0.9, offset: 0.2 },
+        { transform: `translate(${midX + cx * sx - 9}px, ${midY + cy - 9}px) scale(${2.6 - i * 0.3})`, opacity: 0.9, offset: 0.6 },
+        { transform: `translate(${x1 + to.width / 2 - 9}px, ${y1 + to.height / 2 - 9}px) scale(.5)`, opacity: 0 },
+      ], { duration, delay: delay + i * 30, easing, fill: 'backwards' }).finished.then(() => f.remove());
+    }
+  }
+  const anim = wrap.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(1)`, opacity: 0.4, filter: 'brightness(1.8)' },
+    { transform: `translate(${x0 + 10}px, ${y0 - 14}px) scale(1.06)`, opacity: 1, filter: 'brightness(1.3) drop-shadow(0 0 14px #9fd4ff)', offset: 0.2 },
+    { transform: `translate(${midX}px, ${midY}px) scale(${(1 + sx) / 2 * 1.1}) rotate(${rocket ? -6 : 3}deg)`, opacity: 1, filter: 'brightness(1.2) drop-shadow(0 0 18px #9fd4ff)', offset: 0.6 },
+    { transform: `translate(${x1}px, ${y1}px) scale(${sx})`, opacity: 1, filter: 'brightness(1)' },
+  ], { duration, delay, easing, fill: 'backwards' });
+  return anim.finished.then(() => {
+    wrap.remove();
+    destEl.querySelectorAll('.fruit').forEach(f => { f.style.visibility = ''; });
+    destEl.animate([{ transform: 'scale(1.12)', filter: 'brightness(1.6)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 380, easing: 'ease-out' });
+  });
+}
+
+
+// push の演出: バスケットが力をため、バスケットのコピーがロケットになってリモートへ飛び、着弾で弾ける
+function pushShow(before, plan, branches) {
+  const flights = [];
+  for (const b of branches) {
+    const dest = basketEl(`r:${b}`), src = before.baskets.get(`l:${b}`);
+    if (!dest || !src) continue;
+    // 着いた時に初めて中身が見えるよう、届け先のバスケットは空に見せておく
+    dest.querySelectorAll('.fruit').forEach(f => { f.style.visibility = 'hidden'; });
+    flights.push({ src, dest });
+  }
+  const remoteItems = plan.filter(p => p.key.startsWith('r:'));
+  const others = plan.filter(p => !p.key.startsWith('r:'));
+  const local = basketEl(`l:${branches[0]}`);
+  const remote = basketEl(`r:${branches[0]}`);
+  return charge(local)
+    .then(() => Promise.all(flights.map((f, n) => basketCopy(f.src, f.dest, { rocket: true, delay: n * 120 }))))
+    .then(() => {
+      const shown = impact(remote);
+      // リモートから消えた果物は、着弾の衝撃でこぼれ落ちる
+      return Promise.all([shown, ...[...remoteItems.filter(p => p.type === 'drop'), ...others].map(p => p.run())]);
+    });
+}
+
+function charge(basket) {
+  return basket.animate([
+    { transform: 'scale(1)', filter: 'brightness(1)' },
+    { transform: 'scale(.96) translateX(-3px)', filter: 'brightness(1.3) drop-shadow(0 0 8px #ffd23f)', offset: 0.25 },
+    { transform: 'scale(.94) translateX(3px)', filter: 'brightness(1.5) drop-shadow(0 0 14px #ffd23f)', offset: 0.5 },
+    { transform: 'scale(.93) translateX(-3px)', filter: 'brightness(1.7) drop-shadow(0 0 20px #ff9f43)', offset: 0.75 },
+    { transform: 'scale(1.08)', filter: 'brightness(2) drop-shadow(0 0 28px #ff7a00)' },
+  ], { duration: 520, easing: 'ease-in' }).finished;
+}
+
+// 着弾の演出。「PUSH!!」の文字が消えるまでを返し、クリア演出と重ならないようにする
+function impact(basket) {
+  const rect = basket.getBoundingClientRect();
+  const [x, y] = centerOf(rect);
+  $('remote').animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' });
+  basket.animate([{ transform: 'scale(1.25) rotate(-4deg)' }, { transform: 'scale(.92) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
+  for (let i = 0; i < 3; i++) {
+    const ring = floater('ring', '');
+    ring.animate([
+      { transform: `translate(${x - 20}px, ${y - 20}px) scale(.3)`, opacity: 1 },
+      { transform: `translate(${x - 20}px, ${y - 20}px) scale(${7 + i * 3})`, opacity: 0 },
+    ], { duration: 700 + i * 150, delay: i * 90, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'backwards' }).finished.then(() => ring.remove());
+  }
+  for (let i = 0; i < 3; i++) starBurst(x + (i - 1) * rect.width * 0.3, y);
+  burst(x, y, 45, 0, 360, Math.min(rect.width * 1.6, 380));
+  const word = floater('pushword', 'PUSH!!');
+  const ww = word.offsetWidth, wh = word.offsetHeight;
+  const wordAnim = word.animate([
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2}px) scale(.2) rotate(-10deg)`, opacity: 0 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 10}px) scale(1.3) rotate(4deg)`, opacity: 1, offset: 0.25 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 20}px) scale(1) rotate(-2deg)`, opacity: 1, offset: 0.7 },
+    { transform: `translate(${x - ww / 2}px, ${y - wh / 2 - 60}px) scale(1.1)`, opacity: 0 },
+  ], { duration: 1300, easing: 'ease-out' });
+  const app = document.querySelector('.app');
+  app.classList.remove('shake');
+  void app.offsetWidth;
+  app.classList.add('shake');
+  app.addEventListener('animationend', () => app.classList.remove('shake'), { once: true });
+  return wordAnim.finished.then(() => word.remove());
+}
+
+const history = [];
+let histPos = 0;
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const line = $('cmd').value.trim();
+  $('cmd').value = '';
+  if (!line) return;
+  history.push(line);
+  histPos = history.length;
+  print(line, 'cmd');
+  if (!runGameCommand(line)) {
+    const before = capture();
+    const prevHead = S.head;
+    const prevBranches = Object.keys(S.branches);
+    const res = exec(S, line);
+    if (res === null) print(`「${tokenize(line)[0]}」は知らないコマンド。help で一覧`, 'err');
+    else res.forEach(o => print(o.text, o.cls));
+    const failed = !res || res.some(o => o.cls === 'err');
+    if (failed) shake($('form'));
+    // クリア演出が果物の移動に被らないよう、移動が全部終わってから判定する
+    const info = commandInfo(line, prevHead, prevBranches);
+    animateChanges(before, info, failed).then(() => {
+      if (info.sub === 'status' && !failed && !unlocked) unlock();
+      if (info.sub === 'log' && !failed && !logOpen) openLog();
+      checkTasks();
+      renderLevel();
+    });
+  }
+  $('out').scrollTop = $('out').scrollHeight;
+});
+
+$('palette').innerHTML = FRUITS.map(([en, em, ja]) =>
+  `<button type="button" data-fruit="${em}" data-name="${en}" title="${en}（${ja}）"><span>${em}</span></button>`).join('');
+$('palette').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  e.stopPropagation();
+  const input = $('cmd');
+  input.value = `echo ${btn.dataset.fruit} > `;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+
+const COMPLETIONS = ['echo', 'rm', 'fruits', 'help', 'hint', 'reset', 'prev', 'next', 'level', 'levels', 'clear',
+  'git status', 'git add', 'git commit -m', 'git push', 'git pull', 'git fetch', 'git branch', 'git checkout',
+  'git switch', 'git merge', 'git log', 'git diff', 'git restore'];
+
+$('cmd').addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp' && histPos > 0) { histPos--; $('cmd').value = history[histPos]; e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { histPos = Math.min(histPos + 1, history.length); $('cmd').value = history[histPos] || ''; e.preventDefault(); }
+  else if (e.key === 'Tab') {
+    e.preventDefault();
+    const v = $('cmd').value;
+    const words = v.split(' ');
+    const last = words[words.length - 1];
+    const head = words.slice(0, -1).join(' ');
+    // 先頭はコマンド名、それ以降はブランチ名・果物名から補完する
+    const pool = words.length <= 2 && !/^echo |^rm /.test(v)
+      ? COMPLETIONS.filter(c => c.startsWith(v))
+      : [...Object.keys(S.branches), ...Object.keys(S.tracking).map(b => `origin/${b}`), ...FRUITS.map(f => f[0])]
+          .filter(c => c.startsWith(last)).map(c => (head ? head + ' ' : '') + c);
+    if (pool.length === 1) $('cmd').value = pool[0] + ' ';
+    else if (pool.length > 1) { print(pool.map(c => c.split(' ').pop()).join('  '), 'dim'); $('out').scrollTop = $('out').scrollHeight; }
+  }
+});
+document.addEventListener('click', () => { if (!getSelection().toString()) $('cmd').focus(); });
+
+// 全ての果物を同じ拍で拡縮させる。CSS アニメだと要素の追加タイミングで位相がずれるため、
+// 1 つの変数 --s を毎フレーム更新して全員が同じ値を参照する
+const BPM = 100;
+function beat(now) {
+  const period = 60000 / BPM;
+  const phase = (now % period) / period;
+  const s = 1 + 0.14 * Math.exp(-phase * 7);
+  document.documentElement.style.setProperty('--s', s.toFixed(3));
+  requestAnimationFrame(beat);
+}
+requestAnimationFrame(beat);
+
+print('もギット フルーツへようこそ！ 下の入力欄にコマンドを打って Enter で遊べる', 'ok');
+const firstUncleared = LEVELS.findIndex((_, i) => !isCleared(i));
+startLevel(firstUncleared < 0 ? 0 : firstUncleared);
+$('cmd').focus();
+</script>
+</body>
+</html>
