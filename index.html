@@ -473,15 +473,16 @@
       </div>
     </section>
   </main>
-  <div class="celebrate" id="celebrate" hidden>
-    <div class="rays"></div>
-    <div class="cel-card">
-      <div class="cel-fruits"><span>🍎</span><span>🍊</span><span>🍌</span><span>🥝</span><span>🍇</span></div>
-      <div class="cel-title">CLEAR!</div>
-      <div class="cel-sub" id="celSub"></div>
-      <button type="button" class="cel-next" id="celNext"></button>
-      <button type="button" class="cel-close" id="celClose">盤面を見る</button>
-    </div>
+</div>
+<!-- .app は z-index:1 の重なり順を作るので、中に置くと body 直下の HEAD 線（z-index:2）より下に沈む。body 直下に出す -->
+<div class="celebrate" id="celebrate" hidden>
+  <div class="rays"></div>
+  <div class="cel-card">
+    <div class="cel-fruits"><span>🍎</span><span>🍊</span><span>🍌</span><span>🥝</span><span>🍇</span></div>
+    <div class="cel-title">CLEAR!</div>
+    <div class="cel-sub" id="celSub"></div>
+    <button type="button" class="cel-next" id="celNext"></button>
+    <button type="button" class="cel-close" id="celClose">盤面を見る</button>
   </div>
 </div>
 
